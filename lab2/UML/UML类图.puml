@@ -1,0 +1,174 @@
+@startuml
+!pragma layout smetana
+title 多人共享记账系统 · 核心领域类图
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam nodesep 35
+skinparam ranksep 55
+hide empty methods
+top to bottom direction
+
+package "账本与成员" #EEF5FC {
+ class "用户" as User {
+   用户编号
+   平台身份
+ }
+ class "账本" as Ledger {
+   账本编号、名称、用途
+   使用／归档状态
+   +邀请成员()
+   +申请退出()
+   +移交所有权()
+   +结束并归档()
+ }
+ class "成员关系" as Membership {
+   成员编号、账本内角色
+   加入／退出时间、有效标记
+ }
+ class "邀请" as Invite {
+   邀请编号、有效期、处理结果
+ }
+ User "1" -- "0..*" Membership
+ Ledger "1" -- "1..*" Membership
+ Ledger "1" -- "0..*" Invite
+}
+package "收支与分摊" #EFF8F2 {
+ class "收支记录" as Entry {
+   记录编号、原提交人编号
+   审核状态、当前版本
+   正式结算归属（可空）
+   +提交()
+   +修改待审版本()
+   +撤回()
+   +修改并重提()
+ }
+ class "收支版本" as Version {
+   版本号、类型、分类、金额（分）
+   付款／收款人编号、发生时间、地点
+   创建时间、修改人、理由、前后内容
+ }
+ class "分摊明细" as Split {
+   分摊成员编号、承担金额（分）
+ }
+ Ledger "1" -- "0..*" Entry
+ User "1" -- "0..*" Entry : 原提交人
+ Entry "1" *-- "1..*" Version
+ Version "1" *-- "0..*" Split
+ Membership "1" -- "0..*" Split : 承担
+ User "1" -- "0..*" Version : 付款／收款人
+}
+package "审核与变更" #FFF4E6 {
+ class "变更申请" as Change {
+   申请编号、类型、申请人编号
+   理由、正确内容／差额、受影响成员
+   待审核／通过／驳回／撤回
+   +提交申请()
+   +审核通过()
+   +驳回(理由)
+ }
+ class "审核记录" as Review {
+   审核人编号、目标版本
+   结果、理由、时间
+ }
+ Entry "1" -- "0..*" Change : 原记录
+ Entry "0..1" -- "0..1" Change : 更正生成的新记录
+ Version "0..1" -- "0..*" Review : 新增及修改版本审核目标
+ Change "0..1" -- "0..*" Review : 变更申请审核目标
+ User "1" -- "0..*" Change : 本次申请人
+ User "1" -- "0..*" Review : 审核人
+}
+package "查询统计与预算" #F4F0FC {
+ class "活动" as Activity {
+   活动编号、名称、起止日期
+ }
+ class "预算" as Budget {
+   范围（月度／活动）、金额（分）
+ }
+ class "预算变更" as BudgetHistory {
+   操作人、时间、前后金额
+ }
+ Ledger "1" -- "0..*" Activity
+ Ledger "1" -- "0..*" Budget
+ Activity "0..1" -- "0..*" Version : 可选关联
+ Activity "0..1" -- "0..*" Budget
+ Budget "1" *-- "1..*" BudgetHistory
+}
+package "公共资金与结算" #FFF9DC {
+ class "公共资金账户" as Fund {
+   账本编号、预计金额、实际余额（分）
+   +登记实际到账()
+   +计算结余份额()
+ }
+ class "公共资金流水" as FundFlow {
+   来源／到账／使用／调整／分配
+   金额、关联业务、到账确认
+ }
+ class "结余分配" as Allocation {
+   实际余额快照、在册成员快照
+   成员份额、到账确认关联
+ }
+ class "结算预览" as Preview {
+   预览编号、固定范围、生成时间
+   +固定结算范围()
+   +计算未清款()
+   +生成正式单()
+ }
+ class "预览明细" as PreviewItem {
+   记录或生效调整编号、版本快照
+   成员承担、垫付、应收应付、公共结余
+ }
+ class "付款登记" as Payment {
+   业务编号、付款人、收款人
+   实际金额、未确认／异议信息
+ }
+ class "到账确认" as Confirmation {
+   唯一业务编号、对应收款人
+   确认金额、确认时间
+ }
+ class "正式结算单" as Settlement {
+   唯一单号、结算时间
+   状态＝已结清、固定账务快照
+ }
+ class "正式单成员明细" as Detail {
+   成员编号、应收应付、承担与垫付快照
+ }
+ Ledger "1" -- "1" Fund
+ Fund "1" *-- "0..*" FundFlow
+ Fund "1" -- "0..*" Allocation
+ Ledger "1" -- "0..*" Preview
+ Preview "1" *-- "1..*" PreviewItem
+ Preview "1" -- "0..*" Payment
+ Payment "1" -- "0..1" Confirmation
+ Preview "1" -- "0..1" Settlement
+ Settlement "1" *-- "1..*" Detail
+ Settlement "0..1" -- "0..*" Entry : 正式结算归属
+ Settlement "0..1" -- "0..*" Confirmation : 采用已保存确认
+ Settlement "0..1" -- "0..*" Change : 调整关联原正式单
+}
+package "权限与日志" #F2F4F6 {
+ class "业务请求" as Request {
+   唯一请求编号、操作者、内容摘要
+   处理状态、原结果关联
+ }
+ class "操作日志" as Log {
+   账本、操作者、对象、动作、时间
+   结果、原因、前后内容及版本
+ }
+ Ledger "1" -- "0..*" Log
+ User "1" -- "0..*" Request
+ Request "0..1" -- "0..*" Log
+}
+note as Rules
+  金额内部精确到分；单笔收支0.01～999999.99元。
+  同用户同账本仅一条有效成员关系，同版本同分摊成员一条明细。
+  审核记录的两类目标恰选其一；原提交人与本次变更申请人分开保存。
+  预览明细保存固定内容；正式单同时固定记录、成员和付款依据。
+  结算归属、审核状态分别保存；同记录至多正式结算一次。
+  普通公共收入、取整差额实际到账后才增加公共资金实际余额。
+  结余份额先向下取整到分，余分按成员编号升序分配。
+  退出、移交、权限变化保留历史；归档访问受参与期间及授权限制。
+end note
+@enduml

@@ -1,0 +1,85 @@
+@startuml
+title 多人共享记账系统 · 未结算记录更正申请与批准时序图
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam ParticipantBackgroundColor #EEF5FC
+skinparam ParticipantBorderColor #446987
+skinparam sequenceGroupBackgroundColor #F8FAFC
+actor "申请成员" as Applicant
+actor "另一名合格成员" as Reviewer
+boundary "界面" as UI
+control "权限校验" as Auth
+control "审核与账务变更服务" as Review
+control "账务服务" as Account
+database "数据库（含操作日志）" as DB
+
+Applicant -> UI : 选择已审核未结算记录\n填写正确完整内容和理由
+UI -> Review : 提交更正申请（请求编号、原记录版本）
+Review -> Auth : 检查有效成员及目标账本权限
+Auth --> Review : 返回授权结果
+Review -> DB : 检查幂等结果、原状态／版本\n及与固定结算范围的冲突
+alt 无权限、状态／版本失效或内容非法
+  Review -> DB : 记录关键失败日志
+  Review --> UI : 拒绝并说明原因／提示刷新
+else 原请求已成功
+  DB --> Review : 已有申请及原结果
+  Review --> UI : 返回原结果
+else 校验通过的新请求
+  Review -> DB : 事务保存待审核申请、正确内容、理由\n原记录关联、申请人及成功日志
+  Review --> UI : 返回申请编号与待审核状态
+end
+
+note over Applicant,DB
+  以下针对成功保存的待审核申请。
+  原记录仍计正式统计，但相关待审申请阻止其参与结算。
+end note
+
+Reviewer -> UI : 查看原记录、申请内容及最新版本
+UI -> Review : 请求申请详情
+Review -> Auth : 检查当前读取权限
+Auth --> Review : 允许
+Review -> DB : 读取原记录及最新申请
+Review --> UI : 返回前后内容、理由与版本
+Reviewer -> UI : 审核通过
+UI -> Review : 批准（请求编号、申请版本、原记录版本）
+Review -> Auth : 检查成员身份及目标权限\n审核者必须不是本次申请人
+Auth --> Review : 返回授权结果
+alt 无权限或本次申请人自审
+  Review -> DB : 保存拒绝日志
+  Review --> UI : 拒绝批准
+else 授权通过
+  Review -> DB : 查询本请求是否已有成功结果
+  alt 原请求已成功
+    DB --> Review : 原处理结果及新记录关联
+    Review --> UI : 返回原结果
+  else 新的批准请求
+    group 同一数据库事务
+      Review -> DB : 开始事务，条件检查／锁定申请和原记录\n复验当前成员、申请待审、双方版本\n原记录已审核未结算且不冲突固定范围
+      alt 状态、权限、版本失效或结算竞争失败
+        Review -> DB : 回滚，保存冲突／拒绝日志
+        Review --> UI : 已处理或请刷新最新内容
+      else 条件满足
+        Review -> Account : 按完整更正内容执行账务替换\n使用当前数据库事务
+        Account -> DB : 原记录置为已作废
+        Account -> DB : 生成关联新记录，直接置为已审核\n保存正确内容、分摊和更正关联
+        Account -> DB : 替换旧账务影响，更新相关余额\n同步统计／预算使用的账务依据
+        Account --> Review : 返回新记录编号
+        Review -> DB : 保存申请通过、审核人、时间\n必要日志及幂等处理结果
+        alt 全部写入成功
+          Review -> DB : 提交事务
+          Review --> UI : 更正成功，返回旧／新记录关联
+        else 任一步写入失败
+          Review -> DB : 回滚全部关联更新\n另存真实失败日志
+          Review --> UI : 未生效，先查询结果再按原编号重试
+        end
+      end
+    end
+  end
+end
+note over Reviewer,DB
+  原提交人可审核他人发起的更正申请。
+  新记录直接已审核；更正批准只生效一次。
+  驳回或撤回申请保留原记录，已结算错误另走调整流程。
+end note
+@enduml
