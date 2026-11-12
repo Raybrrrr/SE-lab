@@ -1,0 +1,53 @@
+@startuml
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 15
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam ParticipantBackgroundColor #EEF5FC
+skinparam ParticipantBorderColor #446987
+skinparam sequenceGroupBackgroundColor #F8FAFC
+skinparam sequenceGroupBorderColor #879DB3
+skinparam ArrowColor #506880
+hide footbox
+title 多人共享记账系统 · 更正批准事务详图
+control "审核与账务变更服务" as Service
+database "数据库（含操作日志）" as DB
+note over Service,DB
+  入口已检查当前成员权限及禁止申请人自审。
+  原请求编号及内容摘要用于识别重试与冲突。
+end note
+Service -> DB : 查询请求处理结果
+DB --> Service : 返回已有结果或新请求标记
+alt 原请求已成功且内容一致
+  Service -> Service : 复用原处理结果
+else 同编号内容不一致
+  Service -> DB : 保存冲突日志
+  Service -> Service : 返回拒绝结果
+else 新请求
+  group 同一数据库事务
+    Service -> DB : 开始事务，锁定申请及原记录\n并保证同请求只能生效一次
+    Service -> DB : 复验成员资格、申请待审核及双方版本\n原记录已审核未结算、固定范围无冲突
+    DB --> Service : 返回复验结果
+    break 复验失败
+      Service -> DB : 回滚事务，另存拒绝／冲突日志
+      Service -> Service : 返回失效原因并提示刷新
+    end
+    Service -> DB : 原记录置为已作废
+    Service -> DB : 生成关联新记录\n直接已审核，保存正确内容与分摊
+    Service -> DB : 替换旧账务影响\n更新余额及统计、预算依据
+    Service -> DB : 保存申请通过、审核人和时间\n关联新记录、日志及请求结果
+    alt 全部写入成功
+      Service -> DB : 提交事务
+      DB --> Service : 返回更正成功及新记录编号
+    else 任一步写入失败
+      Service -> DB : 回滚全部关联更新\n另存真实失败日志
+      DB --> Service : 返回失败，保留原有效账务
+    end
+  end
+end
+note over Service,DB
+  新记录直接已审核，更正请求只生效一次。
+  响应丢失时先查原结果，再沿用原编号重试。
+  已结算记录的错误走调整流程，保留原记录和原正式单。
+end note
+@enduml

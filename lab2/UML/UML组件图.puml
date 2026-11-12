@@ -2,46 +2,45 @@
 !pragma layout smetana
 title 多人共享记账系统 · 组件图
 skinparam defaultFontName Microsoft YaHei
-skinparam componentStyle rectangle
+skinparam defaultFontSize 16
+skinparam componentStyle uml2
 skinparam shadowing false
 skinparam backgroundColor #FFFFFF
 skinparam ArrowColor #506880
 skinparam componentBackgroundColor #EEF5FC
 skinparam componentBorderColor #446987
+skinparam packageStyle rectangle
+skinparam nodesep 120
+skinparam ranksep 100
 top to bottom direction
 
-component "用户界面\n账本／记账／审核／统计／结算／管理" as UI #DDECF8
-package "业务层" as Business {
-  component "账本与成员管理\n账本、邀请、成员历史\n退出、移交、归档" as Member
-  component "收支与分摊管理\n录入、代记、版本\n均摊、指定分摊、撤回重提" as Entry
-  component "审核与账务变更\n审核、驳回、更正\n作废、调整、退款" as Review
-  component "查询统计与预算\n组合查询、成员及分类统计\n活动、月度与活动预算" as Query
-  component "公共资金与结算\n预计／实际资金、份额分配\n固定预览、付款确认、正式单" as Settlement
-  component "权限与日志管理\n身份与对象授权、业务追溯\n关键成功／失败日志、平台运维" as Access #FFF1D9
+package "业务模块" as Business #F8FAFD {
+  component "账本与成员管理" as Member
+  component "收支与分摊管理" as Entry
+  component "审核与账务变更" as Review
+  component "公共资金与结算" as Settlement
+  component "查询统计与预算" as Query
+
+  Member -[hidden]down-> Settlement
+  Settlement -[hidden]down-> Query
+  Query -[hidden]down-> Entry
+  Query -[hidden]down-> Review
+  Entry -[hidden]right-> Review
+  Entry .up.> Member : 校验成员资格
+  Member .down.> Review : 检查个人待办
+  Member .down.> Settlement : 检查未清款\n及结余份额
+  Review .left.> Entry : 读取版本、执行变更
+  Review .up.> Settlement : 结算归属\n固定范围校验
+  Settlement .down.> Review : 范围内\n待审事项检查
+  Settlement .down.> Entry : 读取账目与分摊
+  Query .down.> Entry : 查询有效收支
+  Query .down.> Review : 更正／退款／调整\n账务影响
+  Query .up.> Settlement : 查询未清款\n与公共余额
 }
-database "数据访问与存储层\n成员及角色历史、收支版本、申请审核\n公共资金流水、预览、付款确认、正式单、日志" as DB
+component "权限与日志管理" as Access #FFF1D9
+Business .down.> Access : 五个业务模块共同依赖\n权限校验、操作留痕与追溯
 
-UI --> Business : 功能请求
-Entry ..> Member : 校验当前成员及关联人员
-Review ..> Entry : 读取版本／批准账务变更
-Review ..> Settlement : 校验结算归属与快照冲突
-Settlement ..> Entry : 读取可结算账目及分摊
-Settlement ..> Review : 检查范围内相关待审事项
-Member ..> Settlement : 检查未清款／清算退出份额
-Member ..> Review : 检查退出者相关待办
-Business --> DB : 通过数据访问层读写
-Query ..> Entry : 读取有效账务及变更影响
-Query ..> Settlement : 读取未清款及公共余额
-
-note right of Access
-  所有业务入口调用权限校验并留痕。
-  当前身份、目标账本、对象、状态及版本均须检查。
-  平台身份可只读查看指定账本明细与金额，
-  不授予账务写权、统计或业务日志读取权。
-end note
-note bottom of DB
-  关联更新使用事务；业务请求编号保证同请求仅生效一次。
-  正式统计依据已审核有效业务，更正替代旧影响、调整按差额生效。
-  预算超额仅提醒。外部付款由用户完成，系统登记与确认结果。
-end note
+legend bottom
+  虚线箭头指向被依赖的组件，箭头文字说明依赖目的。
+endlegend
 @enduml
