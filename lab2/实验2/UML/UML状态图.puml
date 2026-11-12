@@ -1,0 +1,52 @@
+@startuml
+!pragma layout smetana
+title 多人共享记账系统 · 收支审核状态图
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam stateBackgroundColor #EEF5FC
+skinparam stateBorderColor #446987
+skinparam ArrowColor #506880
+top to bottom direction
+state "待审核" as Pending
+state "已审核" as Approved
+state "已驳回" as Rejected
+state "已撤回" as Withdrawn
+state "已作废" as Voided
+
+[*] --> Pending : 在册成员提交合法收支
+Pending --> Pending : 本人修改／新版本
+Pending --> Approved : 他人审核通过
+Pending --> Rejected : 他人带理由驳回
+Pending --> Withdrawn : 本人撤回
+Rejected --> Pending : 本人修改重提
+Withdrawn --> Pending : 本人修改重提
+Approved --> Voided : 更正／作废申请获批
+
+note right of Pending
+  原提交人保持不变，禁止自审。
+  图中“本人”均指原提交人，“他人”指其他合格在册成员。
+  所有者同样受约束；一名合格成员通过即可。
+  修改后旧版本审核失效，单人账本保持待审核。
+  重提沿用原业务编号，保存版本和理由。
+end note
+note right of Approved
+  转为已作废的前提是未正式结算，且不冲突固定范围，
+  更正／作废申请由本次申请人以外的合格成员批准。
+  更正／作废申请待审期间，原记录仍计统计，
+  但禁止结算；申请驳回或撤回时原记录保持已审核。
+  更正通过在一个事务内作废原记录，
+  生成关联且直接已审核的新记录并更新账务。
+  新记录是另一业务对象，不是原记录恢复。
+end note
+note bottom of Voided
+  保留历史，不允许恢复。
+end note
+note bottom of Approved
+  结算归属单独保存，正式结清不改变收支审核状态。
+  已正式结算记录保持原状态及原正式单快照，
+  不能直接修改或作废；另提调整申请经他人审核，
+  生效差额进入下一次结算。
+  更正、作废、调整只排除本次申请人自审，
+  原提交人可以审核他人发起的变更申请。
+end note
+@enduml

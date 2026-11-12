@@ -1,0 +1,73 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 15
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #EEF5FC
+skinparam classBorderColor #446987
+skinparam ArrowColor #506880
+skinparam nodesep 65
+skinparam ranksep 75
+hide empty members
+top to bottom direction
+title 多人共享记账系统 · 成员、预算与日志局部类图
+class "用户" as User {
+  用户编号、平台身份
+}
+class "账本" as Ledger {
+  账本编号、名称、用途、使用状态
+  +创建()
+  +移交所有权()
+  +结束并归档()
+}
+class "成员关系" as Member {
+  成员编号、账本内角色
+  加入时间、退出时间、有效标记
+  +检查退出条件()
+}
+class "邀请" as Invite {
+  邀请编号、发起者、受邀人
+  有效期、接受结果
+}
+class "活动" as Activity {
+  活动编号、名称、起止日期
+}
+class "预算" as Budget {
+  范围类型、月度或活动编号、金额（分）
+  +设置或修改()
+  +计算使用额()
+}
+class "预算变更" as History {
+  操作人、时间、前后金额
+}
+class "业务请求" as Request {
+  唯一请求编号、操作者、内容摘要
+  处理状态、原结果关联
+}
+class "操作日志" as Log {
+  操作者、对象、动作、时间、结果
+  原因、前后内容、版本
+  +组合查询()
+}
+User "1" -- "0..*" Member
+Ledger "1" -- "1..*" Member
+Ledger "1" -- "0..*" Invite
+Ledger "1" -- "0..*" Activity
+Ledger "1" -- "0..*" Budget
+Activity "0..1" -- "0..*" Budget : 活动预算关联
+Budget "1" *-- "0..*" History : 保存历史
+User "1" -- "0..*" Request : 发起
+Ledger "1" -- "0..*" Log : 所属账本
+Request "0..1" -- "0..*" Log : 请求处理留痕
+note bottom of Member
+  同用户同账本最多一条有效成员关系。
+  退出后保留历史，重新加入另存成员历史。
+  审核员是临时职责；平台身份与账本内角色分别校验。
+end note
+note bottom of Budget
+  月度预算无活动关联，活动预算关联一个活动。
+  使用额按有效支出及退款、调整等生效影响计算。
+  超额仅提醒，预算变更立即生效并留痕。
+end note
+@enduml

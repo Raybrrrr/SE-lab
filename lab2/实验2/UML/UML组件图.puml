@@ -1,0 +1,46 @@
+@startuml
+!pragma layout smetana
+title 多人共享记账系统 · 组件图
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 16
+skinparam componentStyle uml2
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #506880
+skinparam componentBackgroundColor #EEF5FC
+skinparam componentBorderColor #446987
+skinparam packageStyle rectangle
+skinparam nodesep 120
+skinparam ranksep 100
+top to bottom direction
+
+package "业务模块" as Business #F8FAFD {
+  component "账本与成员管理" as Member
+  component "收支与分摊管理" as Entry
+  component "审核与账务变更" as Review
+  component "公共资金与结算" as Settlement
+  component "查询统计与预算" as Query
+
+  Member -[hidden]down-> Settlement
+  Settlement -[hidden]down-> Query
+  Query -[hidden]down-> Entry
+  Query -[hidden]down-> Review
+  Entry -[hidden]right-> Review
+  Entry .up.> Member : 校验成员资格
+  Member .down.> Review : 检查个人待办
+  Member .down.> Settlement : 检查未清款\n及结余份额
+  Review .left.> Entry : 读取版本、执行变更
+  Review .up.> Settlement : 结算归属\n固定范围校验
+  Settlement .down.> Review : 范围内\n待审事项检查
+  Settlement .down.> Entry : 读取账目与分摊
+  Query .down.> Entry : 查询有效收支
+  Query .down.> Review : 更正／退款／调整\n账务影响
+  Query .up.> Settlement : 查询未清款\n与公共余额
+}
+component "权限与日志管理" as Access #FFF1D9
+Business .down.> Access : 五个业务模块共同依赖\n权限校验、操作留痕与追溯
+
+legend bottom
+  虚线箭头指向被依赖的组件，箭头文字说明依赖目的。
+endlegend
+@enduml
