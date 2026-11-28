@@ -1,0 +1,55 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="content">
+  <section class="panel" th:if="${writable and inviter}">
+    <h2>发出邀请</h2>
+    <form method="post" th:action="@{${actionBase + 'invite'}}" class="form-grid">
+      <input th:replace="~{layout :: token}">
+      <label>指定账号（留空生成可分享链接）<input name="username" maxlength="40"></label>
+      <label>有效小时 <input type="number" name="hours" min="1" max="720" value="24" required></label>
+      <div class="actions"><button>创建邀请</button></div>
+    </form>
+    <p th:if="${invitation}">分享链接 <a th:href="${invitation}" th:text="${invitation}"></a></p>
+  </section>
+  <section class="panel">
+    <h2>成员与加入历史</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th>成员</th><th>角色</th><th>加入</th><th>退出</th><th>邀请权限</th><th th:if="${writable and owner}">管理</th></tr></thead>
+      <tbody><tr th:each="m : ${members}">
+        <td><strong th:text="${m.display_name}"></strong><br><small th:text="${m.username + ' · 用户 #' + m.user_id}"></small>
+          <span th:if="${m.exit_requested and m.exited_at==null}" class="tag">申请退出</span></td>
+        <td th:text="${view.label(m.role_name)}"></td><td th:text="${view.time(m.joined_at)}"></td>
+        <td th:text="${view.time(m.exited_at)}"></td><td th:text="${m.role_name=='OWNER' or m.invite_allowed ? '有' : '无'}"></td>
+        <td th:if="${writable and owner}">
+          <div class="actions" th:if="${m.exited_at==null and m.user_id != account.id}">
+            <form method="post" th:action="@{${actionBase + 'grant'}}">
+              <th:block th:replace="~{layout :: target(${m.user_id},null)}"></th:block>
+              <input type="hidden" name="enabled" th:value="${!m.invite_allowed}">
+              <button class="quiet" th:text="${m.invite_allowed ? '撤销邀请权' : '授予邀请权'}"></button>
+            </form>
+            <form method="post" th:action="@{${actionBase + 'transfer'}}">
+              <th:block th:replace="~{layout :: target(${m.user_id},null)}"></th:block>
+              <button class="quiet">移交所有权</button>
+            </form>
+            <form method="post" th:action="@{${actionBase + 'remove'}}">
+              <th:block th:replace="~{layout :: target(${m.user_id},null)}"></th:block>
+              <button class="quiet" th:text="${m.exit_requested ? '批准退出' : '移出成员'}"></button>
+            </form>
+          </div>
+        </td>
+      </tr></tbody>
+    </table></div>
+  </section>
+  <section class="panel" th:if="${owner or writable}">
+    <h2>账本管理</h2>
+    <div class="actions">
+      <form th:if="${writable and !owner}" th:action="@{${actionBase + 'exit'}}" method="post">
+        <input th:replace="~{layout :: token}"><button class="quiet">申请退出</button>
+      </form>
+      <form th:if="${owner and book.open()}" method="post" th:action="@{${actionBase + (book.hidden ? 'unhide' : 'hide')}}">
+        <input th:replace="~{layout :: token}"><button class="quiet" th:text="${book.hidden ? '移回当前列表' : '移动到历史账本'}"></button>
+      </form>
+      <form th:if="${writable and owner}" method="post" th:action="@{${actionBase + 'close'}}">
+        <input th:replace="~{layout :: token}"><button class="quiet">结清后结束账本</button>
+      </form>
+    </div>
+  </section>
+</div>

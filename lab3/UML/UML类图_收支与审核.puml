@@ -1,0 +1,72 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 15
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #EEF5FC
+skinparam classBorderColor #446987
+skinparam ArrowColor #506880
+skinparam nodesep 65
+skinparam ranksep 75
+hide empty members
+top to bottom direction
+title 多人共享记账系统 · 收支、分摊与审核局部类图
+class "用户" as User <<关联对象>> #F2F4F6 {
+  用户编号
+}
+class "成员关系" as Member <<关联对象>> #F2F4F6 {
+  成员编号、所属账本
+}
+class "收支记录" as Entry {
+  记录编号、所属账本、原提交人
+  审核状态、当前版本、正式结算归属
+  +提交()
+  +修改待审版本()
+  +撤回()
+  +修改并重提()
+}
+class "收支版本" as Version {
+  版本号、类型、分类、金额（分）
+  付款或收款人、发生时间、地点、可选活动
+  创建时间、修改人、理由、前后内容
+}
+class "分摊明细" as Split {
+  成员编号、承担金额（分）
+}
+class "变更申请" as Change {
+  申请编号、类型、本次申请人
+  理由、正确内容或差额、受影响成员
+  申请状态、原正式单编号（调整时）
+  更正新记录: 收支记录[0..1]
+  +提交申请()
+  +批准()
+  +驳回(理由)
+}
+class "审核记录" as Review {
+  审核人、目标版本、结果、理由、时间
+}
+User "1" -- "0..*" Entry : 原提交人
+User "1" -- "0..*" Version : 付款或收款人
+Entry "1" *-- "1..*" Version : 保留版本
+Version "1" *-- "0..*" Split : 保存分摊
+Member "1" -- "0..*" Split : 承担
+Entry "1" -down- "0..*" Change : 原记录
+User "1" -- "0..*" Change : 本次申请人
+User "1" -- "0..*" Review : 审核人
+Version "0..1" -- "0..*" Review : 收支审核目标
+Change "0..1" -- "0..*" Review : 申请审核目标
+note bottom of Split
+  同版本同成员一条分摊明细，支出须有有效分摊。
+  金额精确到分，指定分摊合计等于消费。
+  均摊向上取整，差额单列预计公共结余。
+end note
+note bottom of Review
+  两类审核目标恰选其一，审核时校验最新版本。
+  收支新增、修改、重提排除原提交人自审。
+  更正、作废、调整排除本次申请人自审。
+  更正通过时，旧记录作废与新记录直接已审核同时生效。
+  更正新记录引用仅在成功更正时建立。
+  已结算错误通过差额调整处理，原记录及正式单保留。
+end note
+@enduml

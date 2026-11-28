@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('收支详情')}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main class="wrap">
+  <a class="back" th:href="@{/books/{id}(id=${book.id},tab='entries',platform=${platform})}">← 收支列表</a>
+  <h1 th:text="${'收支 #' + entry.id}"></h1>
+  <div th:replace="~{layout :: feedback}"></div>
+  <section class="panel">
+    <h2 th:text="${draft.category + ' · ' + view.label(draft.kind.name())}"></h2>
+    <p><strong class="num" th:text="${'¥ ' + view.yuan(draft.amount)}"></strong>
+      <span th:unless="${historical}" class="tag" th:text="${view.label(entry.status.name())}"></span>
+      <span th:if="${!historical and entry.settlementId != null}" th:text="${'正式结算单 #' + entry.settlementId}"></span>
+    </p>
+    <p th:text="${view.time(draft.eventAt) + ' · ' + draft.place}"></p>
+    <p th:if="${position != null and draft.kind.name()=='EXPENSE'}"
+       th:text="${'有效支出 ¥' + view.yuan(position.remaining)}"></p>
+    <ul th:unless="${#lists.isEmpty(splits)}">
+      <li th:each="s : ${splits}" th:text="${s.display_name + ' · 原版承担 ¥' + view.yuan(s.amount)}"></li>
+    </ul>
+    <ul th:if="${position != null and !position.shares.isEmpty()}">
+      <li th:each="m : ${activeMembers}" th:if="${position.shares.containsKey(m.id)}"
+          th:text="${m.display_name + ' · 当前承担 ¥' + view.yuan(position.shares.get(m.id))}"></li>
+    </ul>
+  </section>
+  <section class="panel" th:if="${writable and entry.status.name()=='PENDING'}">
+    <h2>待审核</h2>
+    <form th:if="${entry.submitterId != account.id}" th:action="@{${actionBase + 'approve'}}" method="post" class="stack">
+      <th:block th:replace="~{layout :: target(${entry.id},${entry.version})}"></th:block>
+      <label>审核意见（驳回时必填）<input name="reason" maxlength="300"></label>
+      <div class="actions">
+        <button>通过审核</button><button class="quiet" th:formaction="@{${actionBase + 'reject'}}">驳回</button>
+      </div>
+    </form>
+    <form th:if="${entry.submitterId == account.id}" th:action="@{${actionBase + 'withdraw'}}" method="post" class="stack">
+      <th:block th:replace="~{layout :: target(${entry.id},${entry.version})}"></th:block>
+      <label>撤回理由（可选）<input name="reason" maxlength="300"></label>
+      <div><button class="quiet">撤回记录</button></div>
+    </form>
+  </section>
+  <section class="panel" th:if="${writable and entry.submitterId == account.id and
+      (entry.status.name()=='PENDING' or entry.status.name()=='REJECTED' or entry.status.name()=='WITHDRAWN')}">
+    <details>
+      <summary th:text="${entry.status.name()=='PENDING' ? '编辑待审版本' : '修改并重新提交'}"></summary>
+      <form th:action="@{${actionBase + (entry.status.name()=='PENDING' ? 'edit' : 'resubmit')}}" method="post" class="stack">
+        <th:block th:replace="~{layout :: target(${entry.id},${entry.version})}"></th:block>
+        <div th:replace="~{draft :: fields(${draft})}"></div>
+        <label>修改理由 <input name="reason" maxlength="300" required></label>
+        <div><button>保存并送审</button></div>
+      </form>
+    </details>
+  </section>
+  <section class="panel" th:if="${writable and entry.status.name()=='APPROVED'}">
+    <h2>账务变更</h2>
+    <details th:if="${draft.kind.name()!='PUBLIC_INCOME' and position.remaining > 0}">
+      <summary>登记消费退款</summary>
+      <form th:action="@{${actionBase + 'change'}}" method="post" class="stack">
+        <th:block th:replace="~{layout :: target(${entry.id},${entry.version})}"></th:block>
+        <input type="hidden" name="changeKind" value="REFUND">
+        <div class="form-grid">
+          <label>商家实际退款（元）<input name="refundAmount" inputmode="decimal" required></label>
+          <label>实际收款人
+            <select name="receiver"><option th:each="m : ${activeMembers}" th:value="${m.user_id}"
+                th:selected="${m.user_id==draft.partyId}" th:text="${m.display_name}"></option></select>
+          </label>
+          <div th:replace="~{date-fields :: field('receivedAt','退款到账时间','time',${view.time(now)},true)}"></div>
+        </div>
+        <label>退款原因 <input name="reason" maxlength="300" required></label>
+        <div><button>提交退款审核</button></div>
+      </form>
+    </details>
+    <details>
+      <summary th:text="${entry.settlementId == null ? '申请更正' : '申请差额调整'}"></summary>
+      <form th:action="@{${actionBase + 'change'}}" method="post" class="stack">
+        <th:block th:replace="~{layout :: target(${entry.id},${entry.version})}"></th:block>
+        <input type="hidden" name="changeKind" th:value="${entry.settlementId == null ? 'CORRECT' : 'ADJUST'}">
+        <p class="muted" th:if="${entry.settlementId != null}">请填写调整后的完整金额和分摊，系统按与当前有效账务的差额入账。</p>
+        <div th:replace="~{draft :: fields(${draft})}"></div>
+        <label>变更原因 <input name="reason" maxlength="300" required></label>
+        <div><button>提交申请</button></div>
+      </form>
+    </details>
+    <details th:if="${entry.settlementId == null}">
+      <summary>申请作废</summary>
+      <form th:action="@{${actionBase + 'change'}}" method="post" class="stack">
+        <th:block th:replace="~{layout :: target(${entry.id},${entry.version})}"></th:block>
+        <input type="hidden" name="changeKind" value="VOID">
+        <label>作废原因 <input name="reason" maxlength="300" required></label>
+        <div><button class="quiet">提交作废申请</button></div>
+      </form>
+    </details>
+  </section>
+  <section class="panel" th:unless="${platform or historical}">
+    <h2>变更申请与审核</h2>
+    <p class="empty" th:if="${#lists.isEmpty(changes) and #lists.isEmpty(reviews)}">暂无审核记录或变更申请。</p>
+    <details th:each="c : ${changes}">
+      <summary th:text="${'#' + c.id + ' · ' + view.label(c.kind) + ' · ' + view.label(c.status)}"></summary>
+      <p th:text="${c.display_name + ' · ' + c.reason}"></p>
+      <p th:if="${c.original_settlement_id}" th:text="${'原结算单 #' + c.original_settlement_id}"></p>
+      <p th:if="${c.replacement_id}"><a th:href="@{/books/{book}/entries/{id}(book=${book.id},id=${c.replacement_id})}">查看更正后的记录</a></p>
+      <p th:if="${c.replacement != null}" th:text="${'申请内容 · ' + c.replacement.category + ' · ¥' +
+          view.yuan(c.replacement.amount) + ' · ' + view.time(c.replacement.eventAt) + ' · ' + c.replacement.place}"></p>
+      <th:block th:if="${c.merchantRefund != null}">
+        <p th:text="${'商家退款 ¥' + view.yuan(c.merchantRefund) + ' · 收款人 ' + c.refundReceiver +
+            ' · ' + view.time(c.receivedAt)}"></p>
+        <ul><li th:each="s : ${c.refundSplits}" th:text="${s.display_name + ' · 减少承担 ¥' + view.yuan(s.reduction)}"></li></ul>
+      </th:block>
+      <form th:if="${writable and c.status=='PENDING'}" th:action="@{${actionBase + 'change-decision'}}" method="post" class="stack">
+        <th:block th:replace="~{layout :: target(${c.id},null)}"></th:block>
+        <label th:if="${c.applicant_id != account.id}">审核意见（驳回时必填）<input name="reason" maxlength="300"></label>
+        <div class="actions">
+          <button th:if="${c.applicant_id==account.id}" class="quiet" name="decision" value="WITHDRAW">撤回申请</button>
+          <button th:if="${c.applicant_id!=account.id}" name="decision" value="APPROVE">批准</button>
+          <button th:if="${c.applicant_id!=account.id}" class="quiet" name="decision" value="REJECT">驳回</button>
+        </div>
+      </form>
+    </details>
+    <ul>
+      <li th:each="r : ${reviews}" th:text="${view.time(r.reviewed_at) + ' · ' + r.display_name + ' · ' +
+      (r.change_id==null ? '收支版本 ' + r.version_no : '变更 #' + r.change_id) + ' · ' +
+      view.label(r.decision) + ' · ' + r.reason}"></li>
+    </ul>
+  </section>
+  <section class="panel">
+    <h2>版本历史</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th>版本</th><th>分类</th><th>金额（元）</th><th>地点</th><th>付款或收款人</th><th>记录时间</th><th th:unless="${platform}">修改人／理由</th></tr></thead>
+      <tbody><tr th:each="v : ${versions}">
+        <td th:text="${v.version_no}"></td><td th:text="${v.category}"></td>
+        <td th:text="${view.yuan(v.amount)}"></td><td th:text="${v.place}"></td><td th:text="${v.party_name}"></td>
+        <td th:text="${view.time(v.recorded_at)}"></td><td th:unless="${platform}" th:text="${v.display_name + ' · ' + v.reason}"></td>
+      </tr></tbody>
+    </table></div>
+  </section>
+  <th:block th:replace="~{date-fields :: calendar}"></th:block>
+</main>
+</body>
+</html>

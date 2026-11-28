@@ -1,0 +1,63 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="content">
+  <div class="metrics">
+    <div>总收入（元）<strong th:text="${view.yuan(income)}"></strong></div>
+    <div>有效支出（元）<strong th:text="${view.yuan(expense)}"></strong></div>
+    <div>收支净额（元）<strong th:text="${view.yuan(net)}"></strong></div>
+    <div class="fund-metric">公共资金实际余额（元）<strong th:text="${view.yuan(cash)}"></strong></div>
+  </div>
+  <div class="columns">
+    <section class="panel">
+      <h2>分类统计</h2>
+      <div class="table-scroll"><table><thead><tr><th>分类</th><th>收入（元）</th><th>支出（元）</th></tr></thead>
+      <tbody><tr th:each="c : ${categories}"><td th:text="${c.category}"></td><td th:text="${view.yuan(c.income)}"></td><td th:text="${view.yuan(c.expense)}"></td></tr></tbody></table></div>
+    </section>
+    <section class="panel">
+      <h2>成员统计</h2>
+      <div class="table-scroll"><table><thead><tr><th>成员</th><th>净垫付</th><th>承担</th><th>未清净应收</th></tr></thead>
+      <tbody><tr th:each="m : ${memberTotals}"><td th:text="${m.display_name ?: '公共资金'}"></td><td th:text="${view.yuan(m.advanced)}"></td>
+      <td th:text="${view.yuan(m.share)}"></td><td th:text="${view.yuan(m.outstanding)}"></td></tr></tbody></table></div>
+      <small>金额单位为元。未清净应收为负时表示应付。</small>
+    </section>
+  </div>
+  <section class="panel">
+    <h2>活动与预算</h2>
+    <ul th:unless="${#lists.isEmpty(activities)}"><li th:each="a : ${activities}"
+        th:text="${a.name + ' · ' + view.date(a.starts_on) + ' 至 ' + view.date(a.ends_on)}"></li></ul>
+    <div class="table-scroll"><table>
+      <thead><tr><th>预算范围</th><th>预算（元）</th><th>使用（元）</th><th>状态</th></tr></thead>
+      <tbody><tr th:each="b : ${budgets}">
+        <td th:text="${#strings.startsWith(b.scope_key,'A:') ? b.label : view.month(b.scope_key)}"></td>
+        <td th:text="${view.yuan(b.amount)}"></td><td th:text="${view.yuan(b.used)}"></td>
+        <td><span class="tag" th:text="${b.used > b.amount ? '已超预算' : '预算内'}"></span></td>
+      </tr></tbody>
+    </table></div>
+    <p class="empty" th:if="${#lists.isEmpty(budgets)}">还没有预算。</p>
+    <div class="columns" th:if="${owner and writable}">
+      <details><summary>创建活动</summary>
+        <form method="post" th:action="@{${actionBase + 'activity'}}" class="stack">
+          <input th:replace="~{layout :: token}">
+          <label>活动名称 <input name="name" maxlength="80" required></label>
+          <div th:replace="~{date-fields :: field('from','起始日期','date','',true)}"></div>
+          <div th:replace="~{date-fields :: field('to','结束日期','date','',true)}"></div>
+          <div><button>保存活动</button></div>
+        </form>
+      </details>
+      <details><summary>设置预算</summary>
+        <form method="post" th:action="@{${actionBase + 'budget'}}" class="stack">
+          <input th:replace="~{layout :: token}">
+          <div th:replace="~{date-fields :: field('month','月份（与活动二选一）','month','',false)}"></div>
+          <label>活动
+            <select name="activityId"><option value="">无</option><option th:each="a : ${activities}" th:value="${a.id}" th:text="${a.name}"></option></select>
+          </label>
+          <label>预算金额（元）<input name="amount" inputmode="decimal" required></label>
+          <div><button>保存预算</button></div>
+        </form>
+      </details>
+    </div>
+    <details th:unless="${#lists.isEmpty(budgetHistory)}"><summary>预算变更历史</summary>
+      <ul><li th:each="h : ${budgetHistory}" th:text="${view.time(h.changed_at) + ' · ' + h.display_name + ' · ' +
+        (h.activity_name ?: view.month(h.scope_key)) + ' · ' +
+        view.yuan(h.before_amount) + ' → ' + view.yuan(h.after_amount) + ' 元'}"></li></ul>
+    </details>
+  </section>
+</div>

@@ -1,0 +1,43 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="content">
+  <div class="metrics">
+    <div class="fund-metric">公共资金实际余额（元）<strong th:text="${view.yuan(cash)}"></strong></div>
+    <div>待到账公共收入（元）<strong th:text="${view.yuan(expectedIncome)}"></strong></div>
+    <div>有效账目取整结余（元）<strong th:text="${view.yuan(expectedRounding)}"></strong></div>
+    <div>公共资金未清净应收（元）<strong th:text="${view.yuan(openFundClaim)}"></strong></div>
+  </div>
+  <section class="panel">
+    <h2>公共收入到账</h2>
+    <p th:if="${#lists.isEmpty(unreceived)}" class="empty">暂无未登记到账的公共收入。</p>
+    <div th:each="r : ${unreceived}">
+      <p th:text="${'收支 #' + r.entry_id + ' · ' + r.category + ' · ¥' + view.yuan(r.amount)}"></p>
+      <form th:if="${owner and writable}" method="post" th:action="@{${actionBase + 'income'}}" class="form-grid">
+        <th:block th:replace="~{layout :: target(${r.entry_id},null)}"></th:block>
+        <label>到账依据 <input name="reason" maxlength="300" required></label>
+        <div class="actions"><button>登记实际到账</button></div>
+      </form>
+    </div>
+  </section>
+  <section class="panel" th:if="${owner and writable and cash>0}">
+    <h2>公共结余分配</h2>
+    <form method="post" th:action="@{${actionBase + 'distribution'}}" class="form-grid">
+      <input th:replace="~{layout :: token}">
+      <label>分配对象
+        <select name="target">
+          <option value="">全部在册成员</option>
+          <option th:each="m : ${members}" th:if="${m.exited_at==null and m.user_id!=account.id}"
+                  th:value="${m.user_id}" th:text="${m.display_name + '（退出清算）'}"></option>
+        </select>
+      </label>
+      <div class="actions"><button>生成分配预览</button></div>
+    </form>
+  </section>
+  <section class="panel">
+    <h2>实际资金流水</h2>
+    <div class="table-scroll"><table><thead><tr><th>流水</th><th>来源</th><th>变动（元）</th><th>经办人</th><th>时间</th><th>依据</th></tr></thead>
+      <tbody><tr th:each="f : ${flows}">
+        <td th:text="${'#' + f.id}"></td><td th:text="${f.source}"></td><td th:text="${view.yuan(f.amount)}"></td>
+        <td th:text="${f.display_name}"></td><td th:text="${view.time(f.posted_at)}"></td><td th:text="${f.evidence}"></td>
+      </tr></tbody></table></div>
+    <p th:if="${#lists.isEmpty(flows)}" class="empty">暂无流水。</p>
+  </section>
+</div>

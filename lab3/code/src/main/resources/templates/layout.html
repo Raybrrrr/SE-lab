@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="${title + ' · 多人共享记账'}">多人共享记账</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:fragment="header" class="topbar">
+  <div class="wrap top-inner">
+    <a class="brand" th:href="@{/}"><span>账</span> 多人共享记账</a>
+    <div class="account" th:if="${account != null}">
+      <span th:text="${account.displayName}"></span>
+      <form method="post" th:action="@{/logout}"><button class="quiet">退出登录</button></form>
+    </div>
+  </div>
+</header>
+<div th:fragment="feedback" aria-live="polite">
+  <p class="alert error" th:if="${error}" th:text="${error}"></p>
+  <p class="alert success" th:if="${notice}" th:text="${notice}"></p>
+</div>
+<input th:fragment="token" type="hidden" name="requestId" th:value="${view.token()}">
+<th:block th:fragment="target(id, version)">
+  <input th:replace="~{layout :: token}">
+  <input type="hidden" name="target" th:value="${id}">
+  <input th:if="${version != null}" type="hidden" name="version" th:value="${version}">
+</th:block>
+<nav th:fragment="tabs" class="tabs" aria-label="账本导航">
+  <a th:unless="${platform or historical}" th:classappend="${tab=='overview'} ? 'selected'" th:href="@{/books/{id}(id=${book.id})}">总览与预算</a>
+  <a th:classappend="${tab=='entries'} ? 'selected'" th:href="@{/books/{id}(id=${book.id},tab='entries',platform=${platform})}">收支与审核</a>
+  <a th:unless="${platform or historical}" th:classappend="${tab=='members'} ? 'selected'" th:href="@{/books/{id}(id=${book.id},tab='members')}">成员管理</a>
+  <a th:unless="${platform or historical}" th:classappend="${tab=='fund'} ? 'selected'" th:href="@{/books/{id}(id=${book.id},tab='fund')}">公共资金</a>
+  <a th:unless="${platform or historical}" th:classappend="${tab=='settlement'} ? 'selected'" th:href="@{/books/{id}(id=${book.id},tab='settlement')}">结算与付款</a>
+  <a th:unless="${platform}" th:classappend="${tab=='logs'} ? 'selected'" th:href="@{/books/{id}(id=${book.id},tab='logs')}">操作日志</a>
+</nav>
+<nav th:fragment="pagination" class="actions" aria-label="分页">
+  <a class="button quiet" th:if="${previous}" th:href="${previous}">上一页</a>
+  <a class="button quiet" th:if="${next}" th:href="${next}">下一页</a>
+</nav>
+</body>
+</html>

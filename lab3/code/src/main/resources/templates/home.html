@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('账本列表')}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main class="wrap">
+  <h1 th:text="${platform ? '平台账务' : '我的账本'}">我的账本</h1>
+  <nav class="tabs" aria-label="账本列表">
+    <a th:href="@{/}" th:classappend="${!history and !platform} ? 'selected'">当前账本</a>
+    <a th:href="@{/(history=true)}" th:classappend="${history} ? 'selected'">历史账本</a>
+    <a th:if="${account.admin}" th:href="@{/(platform=true)}" th:classappend="${platform} ? 'selected'">平台账务</a>
+  </nav>
+  <div th:replace="~{layout :: feedback}"></div>
+  <div class="cards">
+    <a class="panel book-card" th:each="book : ${books}"
+       th:href="@{/books/{id}(id=${book.id},platform=${platform})}">
+      <strong th:text="${book.name}"></strong>
+      <p th:text="${book.purpose}"></p>
+      <span class="tag" th:text="${book.closed_at!=null ? '已结束' : (book.hidden ? '历史列表' : '使用中')}"></span>
+    </a>
+  </div>
+  <p class="empty" th:if="${#lists.isEmpty(books)}">这里还没有账本。</p>
+  <div th:unless="${platform or history}" class="columns">
+    <section class="panel">
+      <h2>创建账本</h2>
+      <form method="post" th:action="@{/books}" class="stack">
+        <input th:replace="~{layout :: token}">
+        <label>名称 <input name="name" maxlength="80" required placeholder="例如：宿舍公共账本"></label>
+        <label>用途 <input name="purpose" maxlength="240" required placeholder="例如：记录共同生活开支"></label>
+        <button>创建账本</button>
+      </form>
+    </section>
+    <section class="panel">
+      <h2>加入账本</h2>
+      <form method="post" th:action="@{/invitations/accept}" class="stack">
+        <input th:replace="~{layout :: token}">
+        <label>邀请码 <input name="token" maxlength="36" required></label>
+        <button class="quiet">接受邀请</button>
+      </form>
+    </section>
+  </div>
+</main>
+</body>
+</html>

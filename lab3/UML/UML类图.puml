@@ -1,0 +1,66 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 15
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #EEF5FC
+skinparam classBorderColor #446987
+skinparam ArrowColor #506880
+skinparam nodesep 65
+skinparam ranksep 75
+hide empty members
+top to bottom direction
+title 多人共享记账系统 · 核心类总览
+class "用户" as User {
+  用户编号
+}
+class "成员关系" as Member {
+  账本内角色、加入退出历史
+}
+class "账本" as Ledger {
+  名称、用途、使用状态
+}
+class "收支记录" as Entry {
+  原提交人、审核状态、当前版本
+  +提交()
+  +修改并重提()
+}
+class "变更申请" as Change {
+  类型、更正内容或差额、申请状态
+  +提交申请()
+}
+class "预算" as Budget {
+  月度或活动范围、预算金额
+}
+class "公共资金账户" as Fund {
+  预计金额、实际余额
+}
+class "结算预览" as Preview {
+  固定记录范围、账务快照
+}
+class "付款登记" as Payment {
+  付款人、收款人、实际金额
+}
+class "到账确认" as Confirm {
+  对应收款人、确认金额
+}
+class "正式结算单" as Settlement {
+  状态＝已结清、固定明细
+}
+User "1" -- "0..*" Member : 具有
+Ledger "1" -- "1..*" Member : 保存
+Ledger "1" -- "0..*" Entry : 包含
+Entry "1" -- "0..*" Change : 原记录
+Ledger "1" -- "0..*" Budget : 设置
+Ledger "1" -- "1" Fund : 管理
+Ledger "1" -- "0..*" Preview : 发起
+Preview "1" -- "0..*" Payment : 对应付款
+Payment "1" -- "0..1" Confirm : 收款人确认
+Preview "1" -- "0..1" Settlement : 全部确认结清后生成
+legend bottom
+  1＝一个，0..1＝零或一个，0..*＝零或多个，1..*＝一个或多个。
+  连线表示对象关联，数量标在对应对象的一端。
+  版本、分摊、审核、活动、资金流水和结算明细见局部详图。
+endlegend
+@enduml

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head(${book.name})}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main class="wrap">
+  <a class="back" th:href="@{/(history=${book.hidden and !platform},platform=${platform})}">← 账本列表</a>
+  <h1 th:text="${book.name}"></h1>
+  <p class="muted" th:text="${book.purpose}"></p>
+  <p class="alert" th:if="${platform or !book.open()}" th:text="${platform ? '平台管理员 · 只读账务' : '已结束 · 历史账本'}"></p>
+  <nav th:replace="~{layout :: tabs}"></nav>
+  <div th:replace="~{layout :: feedback}"></div>
+  <th:block th:switch="${tab}">
+    <th:block th:case="'overview'"><div th:replace="~{overview :: content}"></div></th:block>
+    <th:block th:case="'members'"><div th:replace="~{members :: content}"></div></th:block>
+    <th:block th:case="'entries'"><div th:replace="~{entries :: content}"></div></th:block>
+    <th:block th:case="'fund'"><div th:replace="~{fund :: content}"></div></th:block>
+    <th:block th:case="'settlement'"><div th:replace="~{settlement :: content}"></div></th:block>
+    <th:block th:case="'logs'"><div th:replace="~{logs :: content}"></div></th:block>
+  </th:block>
+  <th:block th:replace="~{date-fields :: calendar}"></th:block>
+</main>
+</body>
+</html>

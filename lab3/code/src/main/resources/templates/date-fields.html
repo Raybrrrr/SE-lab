@@ -1,0 +1,34 @@
+<div xmlns:th="http://www.thymeleaf.org">
+  <div th:fragment="field(name, label, kind, value, mandatory)" class="date-field"
+       th:with="fieldId=${'date-' + view.token()}">
+    <label th:for="${fieldId}" th:text="${label}"></label>
+    <div class="date-input">
+      <input type="text" th:id="${fieldId}" th:name="${name}" th:value="${value}" th:required="${mandatory}"
+             th:attr="data-date-kind=${kind}" autocomplete="off" maxlength="30"
+             th:placeholder="${kind == 'month' ? '例如 2026年6月' :
+               (kind == 'time' ? '例如 2026年6月18日 14:30:00' : '例如 2026年6月18日')}">
+      <button type="button" class="quiet" data-calendar-open hidden
+              th:text="${kind == 'month' ? '选月份' : '选日期'}"
+              th:attr="aria-label=${'选择' + label}" aria-haspopup="dialog"></button>
+    </div>
+  </div>
+  <th:block th:fragment="calendar">
+    <dialog id="date-picker" aria-labelledby="calendar-heading"
+            th:attr="data-today=${now.toLocalDate()}">
+      <div class="calendar-bar">
+        <button class="quiet" type="button" data-calendar-prev></button>
+        <h2 id="calendar-heading" aria-live="polite"></h2>
+        <button class="quiet" type="button" data-calendar-next></button>
+      </div>
+      <div class="calendar-weekdays" aria-hidden="true">
+        <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+      </div>
+      <div class="calendar-options"></div>
+      <div class="calendar-footer">
+        <button class="quiet" type="button" data-calendar-today></button>
+        <button class="quiet" type="button" data-calendar-close>关闭</button>
+      </div>
+    </dialog>
+    <script type="module" th:src="@{/js/date-picker.js}"></script>
+  </th:block>
+</div>

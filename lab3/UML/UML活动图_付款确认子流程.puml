@@ -1,0 +1,47 @@
+@startuml
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 15
+skinparam shadowing false
+skinparam activityBackgroundColor #EEF5FC
+skinparam activityBorderColor #446987
+skinparam activityDiamondBackgroundColor #FFF1D9
+skinparam ArrowColor #506880
+skinparam swimlaneBorderColor #CAD4DF
+skinparam swimlaneTitleBackgroundColor #E5EEF7
+title 多人共享记账系统 · 付款确认子活动图
+|付款人|
+start
+:核对本次实际付款\n及已有登记;
+if (本次付款已经完成？) then (是)
+else (否)
+  :在系统外完成本次付款\n支持部分付款;
+endif
+:登记或更正实际付款;
+|系统|
+:校验并幂等保存\n付款登记;
+|对应收款人|
+if (实际到账且登记正确？) then (是)
+  :确认本次到账;
+  |系统|
+  :检查收款人、金额\n状态及版本;
+  if (校验通过？) then (是)
+    :事务保存到账确认\n更新未清款、余额与日志;
+  else (否)
+    :提示校验失败\n保留未确认进度;
+  endif
+else (否)
+  |对应收款人|
+  :暂不确认\n核对未到账或异议;
+  |系统|
+  :保留未确认进度\n及处理痕迹;
+endif
+|系统|
+:返回当前付款确认进度;
+stop
+legend bottom
+  本子流程每次处理一笔付款，主流程按剩余未清款继续处理。
+  仅已确认到账金额冲减未清款，公共资金实际到账后计实际余额。
+  重试先查原结果并沿用原编号，重新处理前核对已有外部付款。
+  更正未确认登记须保留历史，已确认内容受账务保护。
+endlegend
+@enduml

@@ -1,0 +1,102 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="content">
+  <section th:if="${writable}" class="panel">
+    <h2>发起结算</h2>
+    <form th:action="@{${actionBase + 'preview'}}" method="post" class="form-grid">
+      <input th:replace="~{layout :: token}">
+      <div th:replace="~{date-fields :: field('from','起始日期（可留空）','date','',false)}"></div>
+      <div th:replace="~{date-fields :: field('to','结束日期（可留空）','date','',false)}"></div>
+      <div class="actions"><button>生成结算预览</button></div>
+    </form>
+  </section>
+  <section class="panel">
+    <h2>结算记录</h2>
+    <div th:if="${#lists.isEmpty(previews)}">
+      <p class="empty">暂无结算预览。</p>
+      <p th:if="${writable}" class="muted">
+        生成结算预览后，这里会出现「查看付款」入口。如有待审事项，请先到
+        <a th:href="@{/books/{id}(id=${book.id},tab='entries')}">收支与审核</a>处理。
+      </p>
+    </div>
+    <nav class="actions" aria-label="选择结算记录" th:unless="${#lists.isEmpty(previews)}">
+      <a th:each="p : ${previews}" class="button quiet settlement-link"
+         th:with="sectionId=${p.official_id == null ? 'payment-due' : 'settlement-detail'}"
+         th:href="@{/books/{id}(id=${book.id},tab='settlement',preview=${p.id})} + '#' + ${sectionId}"
+         th:attr="aria-current=${p.id == preview.id ? 'true' : null}"
+         th:text="${p.official_id == null ? '办理中 #' + p.id + ' · 查看付款' : '已结清 #' + p.official_id + ' · 查看正式单'}"></a>
+    </nav>
+  </section>
+  <th:block th:if="${preview != null}">
+    <section class="panel settlement-section" id="settlement-detail" aria-labelledby="settlement-detail-title"
+             tabindex="-1">
+      <h2 id="settlement-detail-title" th:text="${view.label(preview.kind) + ' · ' + (preview.official_id == null
+            ? '预览 #' + preview.id : '正式单 #' + preview.official_id)}"></h2>
+      <p th:text="${'生成于 ' + view.time(preview.created_at)}"></p>
+      <p th:if="${preview.kind=='REGULAR'}"
+         th:text="${'固定日期范围 ' + (preview.from_day == null ? '不限' : view.date(preview.from_day)) + ' 至 ' +
+          (preview.through_day == null ? '不限' : view.date(preview.through_day))}"></p>
+      <p th:if="${preview.official_id}" th:text="${'结清时间 ' + view.time(preview.settled_at)}"></p>
+      <div class="table-scroll"><table><thead><tr><th>成员</th><th>垫付（元）</th><th>承担或份额（元）</th><th>应收净额（元）</th></tr></thead>
+        <tbody><tr th:each="s : ${snapshot}">
+          <td th:text="${s.name}"></td><td th:text="${view.yuan(s.advanced)}"></td>
+          <td th:text="${view.yuan(s.share)}"></td><td th:text="${view.yuan(s.claim)}"></td>
+        </tr></tbody></table></div>
+      <details th:unless="${#lists.isEmpty(items)}">
+        <summary>固定账务明细</summary>
+        <ul><li th:each="i : ${items}"><a th:href="@{/books/{book}/entries/{id}(book=${book.id},id=${i.entry_id})}"
+           th:text="${'收支 #' + i.entry_id + ' · 版本 ' + i.version_no}"></a>
+          <span th:text="${' · ' + i.category + ' · 支出 ¥' + view.yuan(i.expense) + ' · 收入 ¥' + view.yuan(i.income)
+             + ' · 取整差额 ¥' + view.yuan(i.expected_fund)}"></span>
+          <span th:if="${i.change_id}" th:text="${' · 变更 #' + i.change_id}"></span></li></ul>
+      </details>
+    </section>
+    <section class="panel settlement-section" id="payment-due" aria-labelledby="payment-due-title" tabindex="-1">
+      <h2 id="payment-due-title">应付款与登记</h2>
+      <a href="#payment-confirmations" th:unless="${#lists.isEmpty(payments)}">查看付款确认记录 ↓</a>
+      <p th:if="${#lists.isEmpty(obligations)}" class="empty">本次无需转账。</p>
+      <article th:each="o : ${obligations}">
+        <h3 th:text="${'#' + o.id + ' · ' + o.payer + ' → ' + o.receiver}"></h3>
+        <p th:text="${'应付 ¥' + view.yuan(o.amount) + ' · 尚未确认 ¥' + view.yuan(o.outstanding)}"></p>
+        <details th:if="${writable and preview.official_id==null and o.unregistered>0 and
+            (o.payer_id==account.id or (o.payer_id==0 and owner))}">
+          <summary>登记已完成的实际付款</summary>
+          <form th:action="@{${actionBase + 'pay'}}" method="post" class="form-grid">
+            <th:block th:replace="~{layout :: target(${o.id},null)}"></th:block>
+            <label>实付金额（元）<input name="amount" th:value="${view.yuan(o.unregistered)}" inputmode="decimal" required></label>
+            <label>付款依据 <input name="reason" maxlength="300" required></label>
+            <div class="actions"><button>保存付款登记</button></div>
+          </form>
+        </details>
+      </article>
+    </section>
+    <section class="panel settlement-section" id="payment-confirmations" aria-labelledby="payment-confirmations-title"
+             tabindex="-1">
+      <h2 id="payment-confirmations-title">付款确认记录</h2>
+      <p th:if="${#lists.isEmpty(payments)}" class="empty">尚无付款登记。</p>
+      <details th:each="p : ${payments}">
+        <summary th:text="${'付款 #' + p.id + ' · ¥' + view.yuan(p.amount) + ' · ' +
+            (p.status=='PENDING' ? '待到账确认' : view.label(p.status))}"></summary>
+        <p th:text="${'应付款 #' + p.obligation_id + ' · ' + view.time(p.registered_at) + ' · ' + p.note}"></p>
+        <p th:if="${p.receipt_id}" th:text="${'到账确认 #' + p.receipt_id + ' · ' + view.time(p.confirmed_at)}"></p>
+        <div th:if="${writable and preview.official_id==null and p.status!='CONFIRMED'}" class="stack">
+          <form th:if="${p.status=='PENDING' and (p.receiver_id==account.id or (p.receiver_id==0 and owner))}"
+                th:action="@{${actionBase + 'confirm'}}" method="post" class="stack">
+            <th:block th:replace="~{layout :: target(${p.id},${p.version_no})}"></th:block>
+            <label>异议理由（提出异议时必填）<input name="reason" maxlength="300"></label>
+            <div class="actions"><button>确认实际到账</button><button class="quiet" th:formaction="@{${actionBase + 'dispute'}}">提出异议</button></div>
+          </form>
+          <form th:if="${p.payer_id==account.id or (p.payer_id==0 and owner)}"
+                th:action="@{${actionBase + 'revise-payment'}}" method="post" class="form-grid">
+            <th:block th:replace="~{layout :: target(${p.id},${p.version_no})}"></th:block>
+            <label>更正金额（元）<input name="amount" inputmode="decimal" th:value="${view.yuan(p.amount)}" required></label>
+            <label>更正理由及依据 <input name="reason" maxlength="300" required></label>
+            <div class="actions"><button class="quiet">更正付款登记</button></div>
+          </form>
+        </div>
+      </details>
+      <form th:if="${writable and preview.official_id==null}" th:action="@{${actionBase + 'finalize'}}" method="post">
+        <th:block th:replace="~{layout :: target(${preview.id},null)}"></th:block>
+        <button>全部到账后生成正式单</button>
+      </form>
+    </section>
+  </th:block>
+</div>

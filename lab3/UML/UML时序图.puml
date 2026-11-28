@@ -1,0 +1,66 @@
+@startuml
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 15
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam ParticipantBackgroundColor #EEF5FC
+skinparam ParticipantBorderColor #446987
+skinparam sequenceGroupBackgroundColor #F8FAFC
+skinparam sequenceGroupBorderColor #879DB3
+skinparam ArrowColor #506880
+hide footbox
+title 多人共享记账系统 · 更正申请与批准主时序图
+actor "申请成员" as Applicant
+actor "审核成员" as Reviewer
+boundary "界面" as UI
+control "审核与账务变更服务" as Service
+database "数据库" as DB
+
+== 提交更正申请 ==
+Applicant -> UI : 填写正确内容和理由
+UI -> Service : 提交申请\n携带请求编号、原记录版本
+activate Service
+Service -> Service : 校验成员权限与输入
+Service -> DB : 查询原请求结果、原记录\n及固定结算范围
+DB --> Service : 返回查询结果
+opt 新请求且权限、状态、版本和范围合法
+  Service -> DB : 事务保存待审核申请\n关联原记录、请求结果和日志
+  DB --> Service : 保存成功
+end
+Service --> UI : 返回申请处理结果
+deactivate Service
+note over Applicant,DB
+  无权限或输入非法时，拒绝并留痕后结束本次请求。
+  重试返回原结果，业务条件失效时返回原因或提示刷新。
+  下阶段以申请成功保存且读取权限有效为前提。
+  原记录继续计统计，相关待审申请阻止结算。
+end note
+
+== 查看申请并批准 ==
+Reviewer -> UI : 查看更正申请
+UI -> Service : 获取最新申请及原记录
+Service -> Service : 校验当前读取权限
+Service -> DB : 读取原记录与最新申请
+DB --> Service : 返回内容及双方版本
+Service --> UI : 展示前后内容、理由及版本
+Reviewer -> UI : 审核通过
+UI -> Service : 批准申请\n携带请求编号、双方版本
+activate Service
+Service -> Service : 校验当前成员权限\n及审核者非本次申请人
+alt 当前成员有权限且非本次申请人
+  ref over Service,DB
+    执行批准更正事务
+    展开见更正事务详图
+  end ref
+  Service --> UI : 返回成功、冲突或失败结果
+else 无权限或申请人自审
+  Service -> DB : 保存拒绝日志
+  Service --> UI : 返回拒绝原因
+end
+UI --> Reviewer : 显示结果及后续操作
+deactivate Service
+note over Reviewer,DB
+  原提交人可以审核他人发起的更正申请。
+  读取权限失败即拒绝并留痕，业务数据在授权后读取。
+end note
+@enduml

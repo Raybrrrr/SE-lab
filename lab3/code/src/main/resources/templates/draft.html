@@ -1,0 +1,49 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="fields(prefill)" class="stack">
+  <div class="form-grid">
+    <label>类型
+      <select name="kind">
+        <option th:each="kind : ${ {'EXPENSE','PUBLIC_INCOME','FUND_EXPENSE'} }" th:value="${kind}"
+                th:text="${view.label(kind)}" th:selected="${prefill != null and prefill.kind.name() == kind}"></option>
+      </select>
+    </label>
+    <label>分类 <input name="category" maxlength="60" required th:value="${prefill?.category}"></label>
+    <label>金额（元）<input name="amount" inputmode="decimal" required th:value="${prefill == null ? '' : view.yuan(prefill.amount)}"></label>
+    <div th:replace="~{date-fields :: field('eventAt','发生时间','time',${view.time(prefill == null ? now : prefill.eventAt)},true)}"></div>
+    <label>地点 <input name="place" maxlength="120" required th:value="${prefill?.place}"></label>
+    <label>付款人／收款人
+      <select name="partyId">
+        <option value="">公共资金支出可不选</option>
+        <option th:each="m : ${activeMembers}" th:value="${m.user_id}" th:text="${m.display_name}"
+                th:selected="${prefill == null ? account.id == m.user_id : prefill.partyId == m.user_id}"></option>
+      </select>
+    </label>
+    <label>关联活动
+      <select name="activityId">
+        <option value="">无</option>
+        <option th:each="a : ${activities}" th:value="${a.id}" th:text="${a.name}"
+                th:selected="${prefill != null and prefill.activityId == a.id}"></option>
+      </select>
+    </label>
+    <label>分摊方式
+      <select name="splitMode">
+        <option value="EQUAL">均摊</option>
+        <option value="SPECIFIED" th:selected="${prefill != null and prefill.splitMode.name() == 'SPECIFIED'}">指定金额</option>
+      </select>
+    </label>
+  </div>
+  <fieldset>
+    <legend>分摊成员（成员垫付支出必选）</legend>
+    <div class="member-split">
+      <div th:each="m : ${activeMembers}">
+        <label class="check">
+          <input type="checkbox" name="members" th:value="${m.id}" th:checked="${prefill != null and prefill.shares.containsKey(m.id)}">
+          <span th:text="${m.display_name}"></span>
+        </label>
+        <label>指定金额（元）
+          <input inputmode="decimal" th:name="${'split_' + m.id}"
+                 th:value="${prefill != null and prefill.shares.containsKey(m.id) ? view.yuan(prefill.shares.get(m.id)) : ''}">
+        </label>
+      </div>
+    </div>
+  </fieldset>
+</div>

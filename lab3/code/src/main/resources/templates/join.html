@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('账本邀请')}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main class="auth panel">
+  <h1>接受账本邀请</h1>
+  <form method="post" th:action="@{/invitations/accept}">
+    <input th:replace="~{layout :: token}">
+    <input type="hidden" name="token" th:value="${inviteToken}">
+    <button>接受并加入账本</button>
+    <a th:href="@{/}">返回</a>
+  </form>
+</main>
+</body>
+</html>
