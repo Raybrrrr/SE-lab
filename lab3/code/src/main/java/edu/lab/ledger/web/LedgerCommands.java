@@ -87,7 +87,8 @@ public class LedgerCommands {
         long actor = permissions.account(principal.getName()).id();
         String page = switch (action) {
             case "invite", "grant", "transfer", "exit", "remove", "hide", "unhide", "close" -> "members";
-            case "activity", "budget" -> "overview";
+            case "activity", "budget" -> "statistics";
+            case "submit" -> "new-entry";
             case "income", "distribution" -> "fund";
             case "preview", "pay", "revise-payment", "dispute", "confirm", "finalize" -> "settlement";
             default -> "entries";

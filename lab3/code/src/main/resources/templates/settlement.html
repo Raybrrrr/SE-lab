@@ -1,5 +1,5 @@
 <div xmlns:th="http://www.thymeleaf.org" th:fragment="content">
-  <section th:if="${writable}" class="panel">
+  <section th:if="${writable}" class="panel settlement-section" id="start-settlement">
     <h2>发起结算</h2>
     <form th:action="@{${actionBase + 'preview'}}" method="post" class="form-grid">
       <input th:replace="~{layout :: token}">
@@ -8,6 +8,11 @@
       <div class="actions"><button>生成结算预览</button></div>
     </form>
   </section>
+  <ol class="settlement-steps panel" aria-label="结算进度">
+    <li th:attr="aria-current=${preview==null ? 'step' : null}"><span>1</span>固定结算预览</li>
+    <li th:attr="aria-current=${preview!=null and preview.official_id==null ? 'step' : null}"><span>2</span>付款与到账确认</li>
+    <li th:attr="aria-current=${preview!=null and preview.official_id!=null ? 'step' : null}"><span>3</span>已结清正式单</li>
+  </ol>
   <section class="panel">
     <h2>结算记录</h2>
     <div th:if="${#lists.isEmpty(previews)}">
@@ -26,6 +31,8 @@
     </nav>
   </section>
   <th:block th:if="${preview != null}">
+    <div class="work-grid">
+    <div class="work-stack">
     <section class="panel settlement-section" id="settlement-detail" aria-labelledby="settlement-detail-title"
              tabindex="-1">
       <h2 id="settlement-detail-title" th:text="${view.label(preview.kind) + ' · ' + (preview.official_id == null
@@ -35,6 +42,11 @@
          th:text="${'固定日期范围 ' + (preview.from_day == null ? '不限' : view.date(preview.from_day)) + ' 至 ' +
           (preview.through_day == null ? '不限' : view.date(preview.through_day))}"></p>
       <p th:if="${preview.official_id}" th:text="${'结清时间 ' + view.time(preview.settled_at)}"></p>
+      <dl class="amount-grid settlement-amounts">
+        <div><dt>本次应付款</dt><dd th:text="${'¥' + view.yuan(settlementTotal)}"></dd></div>
+        <div><dt>已确认到账</dt><dd th:text="${'¥' + view.yuan(settlementTotal - settlementOutstanding)}"></dd></div>
+        <div><dt>待确认结清</dt><dd class="primary-text" th:text="${'¥' + view.yuan(settlementOutstanding)}"></dd></div>
+      </dl>
       <div class="table-scroll"><table><thead><tr><th>成员</th><th>垫付（元）</th><th>承担或份额（元）</th><th>应收净额（元）</th></tr></thead>
         <tbody><tr th:each="s : ${snapshot}">
           <td th:text="${s.name}"></td><td th:text="${view.yuan(s.advanced)}"></td>
@@ -53,7 +65,7 @@
       <h2 id="payment-due-title">应付款与登记</h2>
       <a href="#payment-confirmations" th:unless="${#lists.isEmpty(payments)}">查看付款确认记录 ↓</a>
       <p th:if="${#lists.isEmpty(obligations)}" class="empty">本次无需转账。</p>
-      <article th:each="o : ${obligations}">
+      <article class="payment-row" th:each="o : ${obligations}">
         <h3 th:text="${'#' + o.id + ' · ' + o.payer + ' → ' + o.receiver}"></h3>
         <p th:text="${'应付 ¥' + view.yuan(o.amount) + ' · 尚未确认 ¥' + view.yuan(o.outstanding)}"></p>
         <details th:if="${writable and preview.official_id==null and o.unregistered>0 and
@@ -98,5 +110,26 @@
         <button>全部到账后生成正式单</button>
       </form>
     </section>
+    </div>
+    <aside class="work-stack">
+      <section class="panel fund-card">
+        <div class="panel-heading"><h2>公共资金</h2>
+          <a th:href="@{/books/{id}(id=${book.id},tab='fund')}">资金明细 →</a>
+        </div>
+        <dl class="amount-grid"><div><dt>实际余额</dt><dd th:text="${'¥' + view.yuan(cash)}"></dd></div></dl>
+        <dl class="facts">
+          <dt>待到账公共收入</dt><dd th:text="${'¥' + view.yuan(expectedIncome)}"></dd>
+          <dt>未清净应收</dt><dd th:text="${'¥' + view.yuan(fundClaim)}"></dd>
+        </dl>
+      </section>
+      <section class="panel">
+        <div class="panel-heading"><h2>当前操作身份</h2><span class="tag" th:text="${owner ? '所有者' : '成员'}"></span></div>
+        <div class="identity"><span class="avatar" aria-hidden="true" th:text="${view.initial(account.displayName)}"></span>
+          <strong th:text="${account.displayName}"></strong>
+        </div>
+        <p class="muted" th:if="${writable and preview.official_id==null}">付款人登记，收款人确认实际到账。</p>
+      </section>
+    </aside>
+    </div>
   </th:block>
 </div>

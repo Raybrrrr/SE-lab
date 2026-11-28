@@ -2,7 +2,7 @@
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout :: head('账本邀请')}"></head>
 <body>
-<header th:replace="~{layout :: header}"></header>
+<header th:replace="~{layout :: siteHeader}"></header>
 <main class="auth panel">
   <h1>接受账本邀请</h1>
   <form method="post" th:action="@{/invitations/accept}">

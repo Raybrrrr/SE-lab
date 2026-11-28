@@ -141,6 +141,46 @@ public class QueryService {
         return store.rows(sql.append(" ORDER BY l.id DESC LIMIT 51 OFFSET ?").toString(), params.toArray());
     }
 
+    public long pendingFor(long ledger, long actor) {
+        return store.number("""
+                SELECT (SELECT COUNT(*) FROM ledger_entry
+                        WHERE ledger_id=? AND status='PENDING' AND submitter_id<>?)
+                     + (SELECT COUNT(*) FROM change_request c JOIN ledger_entry e ON e.id=c.entry_id
+                        WHERE e.ledger_id=? AND c.status='PENDING' AND c.applicant_id<>?)
+                """, ledger, actor, ledger, actor);
+    }
+
+    public List<Map<String, Object>> reviewQueue(long ledger, long actor, String mode, int page) {
+        permissions.memberRead(ledger, actor);
+        String condition = switch (mode) {
+            case "pending" -> "status='PENDING' AND requester<>?";
+            case "mine" -> "requester=?";
+            case "handled" -> "status<>'PENDING'";
+            default -> throw new RuleViolation("审核筛选无效");
+        };
+        Object[] args = "handled".equals(mode) ? new Object[]{ledger, ledger, page * 50L}
+                : new Object[]{ledger, ledger, actor, page * 50L};
+        return store.rows("""
+                SELECT * FROM (
+                    SELECT CONCAT('entry-', e.id) AS item_key, e.id AS entry_id, NULL AS change_id,
+                        e.submitter_id AS requester, e.status, e.created_at AS submitted, e.current_version AS version_no,
+                        'ENTRY' AS request_kind, v.category, v.amount, '' AS reason, u.display_name, NULL AS payload
+                    FROM ledger_entry e JOIN entry_version v
+                        ON v.entry_id=e.id AND v.version_no=e.current_version
+                        JOIN app_user u ON u.id=e.submitter_id
+                    WHERE e.ledger_id=?
+                    UNION ALL
+                    SELECT CONCAT('change-', c.id), e.id, c.id, c.applicant_id, c.status, c.created_at,
+                        c.target_version, c.kind, v.category, v.amount, c.reason, u.display_name,
+                        CAST(c.payload AS VARCHAR)
+                    FROM change_request c JOIN ledger_entry e ON e.id=c.entry_id
+                        JOIN entry_version v ON v.entry_id=e.id AND v.version_no=c.target_version
+                        JOIN app_user u ON u.id=c.applicant_id
+                    WHERE e.ledger_id=?
+                ) WHERE %s ORDER BY submitted DESC, item_key DESC LIMIT 51 OFFSET ?
+                """.formatted(condition), args);
+    }
+
     public long openFundClaim(long ledger) {
         return accounting.outstanding(ledger).getOrDefault(edu.lab.ledger.fund.FundService.PUBLIC, 0L);
     }

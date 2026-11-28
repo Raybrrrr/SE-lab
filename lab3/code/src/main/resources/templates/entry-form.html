@@ -1,0 +1,27 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="content">
+  <section class="panel" th:if="${similar}">
+    <h2>发现相似记录，请核对</h2>
+    <ul><li th:each="id : ${similar}">
+      <a th:href="@{/books/{book}/entries/{id}(book=${book.id},id=${id})}" th:text="${'查看记录 #' + id}" target="_blank" rel="noopener"></a>
+    </li></ul>
+    <form th:action="@{${actionBase + 'submit'}}" method="post" class="actions">
+      <th:block th:each="field : ${submission}">
+        <input th:each="value : ${field.value}" type="hidden" th:name="${field.key}" th:value="${value}">
+      </th:block>
+      <input type="hidden" name="continueSimilar" value="yes">
+      <button>继续提交</button>
+      <a th:href="@{/books/{id}(id=${book.id},tab='entries')}">取消</a>
+    </form>
+  </section>
+  <form th:action="@{${actionBase + 'submit'}}" method="post" class="work-stack">
+    <input th:replace="~{layout :: token}">
+    <div th:replace="~{draft :: fields(null)}"></div>
+    <section class="panel form-footer">
+      <div><h2>提交审核</h2><small>提交后由其他成员审核。均摊向上取整到分。</small></div>
+      <div class="actions">
+        <a class="button quiet" th:href="@{/books/{id}(id=${book.id},tab='entries')}">取消</a>
+        <button>提交审核</button>
+      </div>
+    </section>
+  </form>
+</div>

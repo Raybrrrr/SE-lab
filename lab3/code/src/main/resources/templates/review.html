@@ -1,0 +1,54 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="content">
+  <nav class="tabs review-tabs" aria-label="筛选审核事项">
+    <a th:classappend="${reviewMode=='pending'} ? 'selected'"
+       th:href="@{/books/{id}(id=${book.id},tab='review',mode='pending')}">待我审核 <span th:text="${pendingReviews}"></span></a>
+    <a th:classappend="${reviewMode=='mine'} ? 'selected'"
+       th:href="@{/books/{id}(id=${book.id},tab='review',mode='mine')}">我提交的</a>
+    <a th:classappend="${reviewMode=='handled'} ? 'selected'"
+       th:href="@{/books/{id}(id=${book.id},tab='review',mode='handled')}">已处理</a>
+  </nav>
+  <div class="work-grid narrow-first">
+    <section class="panel">
+      <h2>审核事项</h2>
+      <p class="empty" th:if="${#lists.isEmpty(rows)}">当前筛选下没有审核事项。</p>
+      <div class="record-list">
+        <a class="record-row" th:each="r : ${rows}" th:href="${rowLinks[r.item_key]}"
+           th:attr="aria-current=${selection.item_key == r.item_key ? 'true' : null}">
+          <div><strong th:text="${r.category}"></strong>
+            <small class="block" th:text="${r.display_name + ' · 版本 ' + r.version_no}"></small></div>
+          <span th:replace="~{layout :: status(${r.status})}"></span>
+        </a>
+      </div>
+      <nav th:replace="~{layout :: pagination}"></nav>
+    </section>
+    <section class="panel" th:if="${selection != null}">
+      <div class="panel-heading"><h2 th:text="${selection.request_kind == 'ENTRY' ? '收支审核' : view.label(selection.request_kind) + '申请'}"></h2>
+        <span th:replace="~{layout :: status(${selection.status})}"></span>
+      </div>
+      <p class="muted" th:text="${'原收支 #' + selection.entry_id + ' · 版本 ' + selection.version_no}"></p>
+      <dl class="amount-grid">
+        <div><dt th:text="${selection.change_id == null ? '收支金额' : '原记录金额'}"></dt>
+          <dd th:text="${'¥' + view.yuan(selection.amount)}"></dd></div>
+        <div th:if="${reviewPayload?.replacement != null}">
+          <dt>申请金额</dt><dd class="primary-text" th:text="${'¥' + view.yuan(reviewPayload.replacement.amount)}"></dd>
+        </div>
+        <div th:if="${reviewPayload?.merchantRefund != null}">
+          <dt>商家退款</dt><dd class="primary-text" th:text="${'¥' + view.yuan(reviewPayload.merchantRefund)}"></dd>
+        </div>
+      </dl>
+      <dl class="facts">
+        <dt>分类</dt><dd th:text="${selection.category}"></dd>
+        <dt>申请人</dt><dd th:text="${selection.display_name}"></dd>
+        <dt>提交时间</dt><dd th:text="${view.time(selection.submitted)}"></dd>
+        <th:block th:unless="${#strings.isEmpty(selection.reason)}">
+          <dt>申请理由</dt><dd th:text="${selection.reason}"></dd>
+        </th:block>
+      </dl>
+      <div class="actions">
+        <a class="button" th:href="@{/books/{book}/entries/{id}(book=${book.id},id=${selection.entry_id},
+           review=true,change=${selection.change_id})} + ${selection.change_id == null ? '#entry-review' : '#change-' + selection.change_id}"
+           th:text="${selection.status=='PENDING' and selection.requester!=account.id and writable ? '前往审核' : '查看详情'}"></a>
+      </div>
+    </section>
+  </div>
+</div>

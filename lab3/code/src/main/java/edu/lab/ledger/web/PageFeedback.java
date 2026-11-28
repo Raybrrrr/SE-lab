@@ -40,6 +40,44 @@ public class PageFeedback {
             return amount == null ? "—" : Money.yuan(amount.longValue());
         }
 
+        public String initial(String name) {
+            String visibleName = name.startsWith("演示·") ? name.substring(3) : name;
+            return visibleName.isBlank() ? "账" : visibleName.substring(0, visibleName.offsetByCodePoints(0, 1));
+        }
+
+        public String action(String value) {
+            return switch (value) {
+                case "LEDGER_CREATED", "CREATE_LEDGER" -> "创建账本";
+                case "submit" -> "提交收支";
+                case "edit", "ENTRY_VERSION" -> "修改收支";
+                case "resubmit" -> "重新提交";
+                case "withdraw", "ENTRY_TRANSITION", "CHANGE_WITHDRAWN" -> "撤回";
+                case "approve" -> "通过审核";
+                case "reject" -> "驳回审核";
+                case "change" -> "提交变更申请";
+                case "change-decision" -> "处理变更申请";
+                case "invite" -> "邀请成员";
+                case "ACCEPT_INVITE" -> "接受邀请";
+                case "grant", "INVITE_PERMISSION" -> "修改邀请权限";
+                case "transfer" -> "移交所有权";
+                case "exit" -> "申请退出";
+                case "remove" -> "移出成员";
+                case "activity" -> "创建活动";
+                case "budget" -> "设置预算";
+                case "preview" -> "生成结算预览";
+                case "pay" -> "登记付款";
+                case "confirm" -> "确认到账";
+                case "dispute", "PAYMENT_DISPUTED" -> "提出付款异议";
+                case "revise-payment", "PAYMENT_VERSION" -> "更正付款登记";
+                case "finalize" -> "生成正式结算单";
+                case "distribution" -> "生成结余分配";
+                case "income" -> "公共收入到账";
+                case "hide", "unhide" -> "调整账本列表位置";
+                case "close" -> "结束账本";
+                default -> value;
+            };
+        }
+
         public String label(String value) {
             return switch (value) {
                 case "PENDING" -> "待审核";
@@ -83,7 +121,11 @@ public class PageFeedback {
                 return "";
             }
             LocalDate date;
-            if (value instanceof Date sqlDate) {
+            if (value instanceof Timestamp sqlTime) {
+                date = sqlTime.toLocalDateTime().toLocalDate();
+            } else if (value instanceof LocalDateTime localTime) {
+                date = localTime.toLocalDate();
+            } else if (value instanceof Date sqlDate) {
                 date = sqlDate.toLocalDate();
             } else if (value instanceof String text) {
                 date = DateFormats.parseDate(text);

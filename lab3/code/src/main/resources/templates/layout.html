@@ -7,7 +7,7 @@
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
-<header th:fragment="header" class="topbar">
+<header th:fragment="siteHeader" class="topbar">
   <div class="wrap top-inner">
     <a class="brand" th:href="@{/}"><span>账</span> 多人共享记账</a>
     <div class="account" th:if="${account != null}">
@@ -21,19 +21,61 @@
   <p class="alert success" th:if="${notice}" th:text="${notice}"></p>
 </div>
 <input th:fragment="token" type="hidden" name="requestId" th:value="${view.token()}">
+<span th:fragment="status(status)" class="tag"
+      th:classappend="${status == 'PENDING' ? 'pending' : (status == 'REJECTED' or status == 'DISPUTED'
+        ? 'rejected' : (status == 'CONFIRMED' ? 'confirmed' : ''))}"
+      th:text="${view.label(status)}"></span>
 <th:block th:fragment="target(id, version)">
   <input th:replace="~{layout :: token}">
   <input type="hidden" name="target" th:value="${id}">
   <input th:if="${version != null}" type="hidden" name="version" th:value="${version}">
 </th:block>
-<nav th:fragment="tabs" class="tabs" aria-label="账本导航">
-  <a th:unless="${platform or historical}" th:classappend="${tab=='overview'} ? 'selected'" th:href="@{/books/{id}(id=${book.id})}">总览与预算</a>
-  <a th:classappend="${tab=='entries'} ? 'selected'" th:href="@{/books/{id}(id=${book.id},tab='entries',platform=${platform})}">收支与审核</a>
-  <a th:unless="${platform or historical}" th:classappend="${tab=='members'} ? 'selected'" th:href="@{/books/{id}(id=${book.id},tab='members')}">成员管理</a>
-  <a th:unless="${platform or historical}" th:classappend="${tab=='fund'} ? 'selected'" th:href="@{/books/{id}(id=${book.id},tab='fund')}">公共资金</a>
-  <a th:unless="${platform or historical}" th:classappend="${tab=='settlement'} ? 'selected'" th:href="@{/books/{id}(id=${book.id},tab='settlement')}">结算与付款</a>
-  <a th:unless="${platform}" th:classappend="${tab=='logs'} ? 'selected'" th:href="@{/books/{id}(id=${book.id},tab='logs')}">操作日志</a>
-</nav>
+<aside th:fragment="sidebar" class="workspace-sidebar">
+  <a class="brand" th:href="@{/}"><span aria-hidden="true">▤</span> 共享账本</a>
+  <a class="workspace-book" th:href="@{/(history=${book.hidden and !platform},platform=${platform})}">
+    <small th:text="${platform ? '查看账本' : '当前账本'}"></small>
+    <strong th:text="${book.name}"></strong><span aria-hidden="true">⌄</span>
+  </a>
+  <nav class="workspace-nav" aria-label="账本导航">
+    <a th:unless="${platform or historical}" th:attr="aria-current=${tab=='overview' ? 'page' : null}"
+       th:href="@{/books/{id}(id=${book.id})}"><span aria-hidden="true">⌂</span>账本总览</a>
+    <a th:attr="aria-current=${tab=='entries' or tab=='new-entry' ? 'page' : null}"
+       th:href="@{/books/{id}(id=${book.id},tab='entries',platform=${platform})}">
+      <span aria-hidden="true">▤</span><span th:text="${platform ? '账务明细只读' : '收支明细'}"></span>
+    </a>
+    <a th:unless="${platform or historical}" th:attr="aria-current=${tab=='review' ? 'page' : null}"
+       th:href="@{/books/{id}(id=${book.id},tab='review')}"><span aria-hidden="true">☑</span>审核中心
+      <small class="tag pending nav-count" th:if="${pendingReviews > 0}" th:text="${pendingReviews}"></small>
+    </a>
+    <a th:unless="${platform or historical}" th:attr="aria-current=${tab=='statistics' ? 'page' : null}"
+       th:href="@{/books/{id}(id=${book.id},tab='statistics')}"><span aria-hidden="true">▥</span>统计与预算</a>
+    <a th:unless="${platform or historical}" th:attr="aria-current=${tab=='fund' ? 'page' : null}"
+       th:href="@{/books/{id}(id=${book.id},tab='fund')}"><span aria-hidden="true">◇</span>公共资金</a>
+    <a th:unless="${platform or historical}" th:attr="aria-current=${tab=='settlement' ? 'page' : null}"
+       th:href="@{/books/{id}(id=${book.id},tab='settlement')}"><span aria-hidden="true">⇄</span>结算与付款</a>
+    <a th:unless="${platform or historical}" th:attr="aria-current=${tab=='members' ? 'page' : null}"
+       th:href="@{/books/{id}(id=${book.id},tab='members')}"><span aria-hidden="true">◎</span>成员管理</a>
+    <a th:unless="${platform}" th:attr="aria-current=${tab=='logs' ? 'page' : null}"
+       th:href="@{/books/{id}(id=${book.id},tab='logs')}"><span aria-hidden="true">◷</span>操作日志</a>
+  </nav>
+  <div class="sidebar-profile identity">
+    <span class="avatar" aria-hidden="true" th:text="${view.initial(account.displayName)}"></span>
+    <div>
+      <strong th:text="${account.displayName}"></strong>
+      <small th:text="${platform ? '平台管理员' : (historical ? '历史成员' : (owner ? '账本所有者' : '普通成员'))}"></small>
+    </div>
+  </div>
+</aside>
+<header th:fragment="workspaceHeader" class="workspace-header">
+  <nav class="breadcrumb" aria-label="当前位置">
+    <a th:href="@{/(history=${book.hidden and !platform},platform=${platform})}" th:text="${platform ? '平台账务' : '我的账本'}"></a>
+    <span aria-hidden="true">/</span><strong th:text="${book.name}"></strong>
+  </nav>
+  <div class="account">
+    <span th:if="${platform}" class="tag confirmed">只读访问</span>
+    <form method="post" th:action="@{/logout}"><button class="quiet">退出登录</button></form>
+  </div>
+</header>
 <nav th:fragment="pagination" class="actions" aria-label="分页">
   <a class="button quiet" th:if="${previous}" th:href="${previous}">上一页</a>
   <a class="button quiet" th:if="${next}" th:href="${next}">下一页</a>

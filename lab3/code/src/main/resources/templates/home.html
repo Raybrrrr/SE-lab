@@ -2,7 +2,7 @@
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout :: head('账本列表')}"></head>
 <body>
-<header th:replace="~{layout :: header}"></header>
+<header th:replace="~{layout :: siteHeader}"></header>
 <main class="wrap">
   <h1 th:text="${platform ? '平台账务' : '我的账本'}">我的账本</h1>
   <nav class="tabs" aria-label="账本列表">

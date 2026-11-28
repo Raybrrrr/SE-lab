@@ -1,33 +1,49 @@
 <div xmlns:th="http://www.thymeleaf.org" th:fragment="content">
   <section class="panel">
-    <h2>操作日志</h2>
+    <h2>查询日志</h2>
     <form th:action="@{/books/{id}(id=${book.id})}" method="get" class="stack">
       <input type="hidden" name="tab" value="logs">
-      <div class="form-grid">
+      <div class="form-grid filter-grid">
         <div th:replace="~{date-fields :: field('from','起始日期','date',${view.date(filters['from'])},false)}"></div>
         <div th:replace="~{date-fields :: field('to','结束日期','date',${view.date(filters['to'])},false)}"></div>
         <label>操作者编号 <input name="user" inputmode="numeric" th:value="${filters['user']}"></label>
         <label>动作 <input name="action" th:value="${filters['action']}"></label>
         <label>对象 <input name="object" placeholder="例如：entry:12" th:value="${filters['object']}"></label>
       </div>
-      <div><button>筛选日志</button></div>
+      <div class="actions form-actions"><button>查询</button></div>
     </form>
   </section>
-  <section class="panel">
-    <div class="table-scroll"><table>
-      <thead><tr><th>时间</th><th>操作者</th><th>动作</th><th>业务对象</th><th>结果</th><th>说明</th></tr></thead>
-      <tbody><tr th:each="r : ${rows}">
-        <td th:text="${view.time(r.logged_at)}"></td><td th:text="${r.display_name}"></td><td th:text="${r.action}"></td>
-        <td><a th:if="${#strings.startsWith(r.object_ref,'entry:')}" th:text="${r.object_ref}"
-            th:href="@{/books/{id}/entries/{entry}(id=${book.id},entry=${#strings.substringAfter(r.object_ref,':')})}"></a>
-          <span th:unless="${#strings.startsWith(r.object_ref,'entry:')}" th:text="${r.object_ref}"></span></td>
-        <td th:text="${r.outcome=='REJECTED' ? '拒绝' : view.label(r.outcome)}"></td>
-        <td><span th:text="${r.reason}"></span><details th:if="${!#strings.isEmpty(r.details)}"><summary>详情</summary>
-          <pre th:text="${view.auditDetails(r.action, r.details)}"></pre><small th:if="${r.request_id}" th:text="${r.request_id}"></small>
-        </details></td>
-      </tr></tbody>
-    </table></div>
-    <p th:if="${#lists.isEmpty(rows)}" class="empty">未找到符合条件的操作。</p>
-    <nav th:replace="~{layout :: pagination}"></nav>
-  </section>
+  <div class="work-grid" th:classappend="${selection == null ? ' full-width' : ''}">
+    <section class="panel">
+      <div class="panel-heading"><h2>关键操作记录</h2><small th:text="${'本页 ' + #lists.size(rows) + ' 条'}"></small></div>
+      <p class="empty" th:if="${#lists.isEmpty(rows)}">未找到符合条件的操作。</p>
+      <div class="record-list">
+        <a class="record-row" th:each="r : ${rows}" th:href="${rowLinks[r.id.toString()]}"
+           th:attr="aria-current=${selection.id == r.id ? 'true' : null}">
+          <div><strong th:text="${view.action(r.action)}"></strong>
+            <small class="block" th:text="${r.display_name + ' · ' + view.time(r.logged_at)}"></small></div>
+          <span class="tag" th:classappend="${r.outcome=='REJECTED' ? 'rejected' : 'confirmed'}"
+                th:text="${r.outcome=='REJECTED' ? '拒绝' : view.label(r.outcome)}"></span>
+        </a>
+      </div>
+      <nav th:replace="~{layout :: pagination}"></nav>
+    </section>
+    <aside class="panel" th:if="${selection != null}">
+      <div class="panel-heading"><h2>业务追溯</h2><small th:text="${'#' + selection.id}"></small></div>
+      <dl class="facts">
+        <dt>操作</dt><dd th:text="${view.action(selection.action)}"></dd>
+        <dt>操作人</dt><dd th:text="${selection.display_name}"></dd>
+        <dt>时间</dt><dd th:text="${view.time(selection.logged_at)}"></dd>
+        <dt>业务对象</dt><dd th:text="${selection.object_ref}"></dd>
+        <dt th:if="${selection.request_id}">请求编号</dt>
+        <dd th:if="${selection.request_id}" class="break-word" th:text="${selection.request_id}"></dd>
+        <dt th:unless="${#strings.isEmpty(selection.reason)}">原因</dt>
+        <dd th:unless="${#strings.isEmpty(selection.reason)}" th:text="${selection.reason}"></dd>
+      </dl>
+      <pre class="trace" th:unless="${#strings.isEmpty(selection.details)}"
+           th:text="${view.auditDetails(selection.action, selection.details)}"></pre>
+      <a th:if="${#strings.startsWith(selection.object_ref,'entry:')}"
+         th:href="@{/books/{id}/entries/{entry}(id=${book.id},entry=${#strings.substringAfter(selection.object_ref,':')})}">查看关联收支 →</a>
+    </aside>
+  </div>
 </div>

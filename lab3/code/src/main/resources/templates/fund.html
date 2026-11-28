@@ -5,6 +5,17 @@
     <div>有效账目取整结余（元）<strong th:text="${view.yuan(expectedRounding)}"></strong></div>
     <div>公共资金未清净应收（元）<strong th:text="${view.yuan(openFundClaim)}"></strong></div>
   </div>
+  <div class="work-grid">
+  <section class="panel">
+    <h2>实际资金流水</h2>
+    <div class="table-scroll"><table><thead><tr><th>流水</th><th>来源</th><th>变动（元）</th><th>经办人</th><th>时间</th><th>依据</th></tr></thead>
+      <tbody><tr th:each="f : ${flows}">
+        <td th:text="${'#' + f.id}"></td><td th:text="${f.source}"></td><td th:text="${view.yuan(f.amount)}"></td>
+        <td th:text="${f.display_name}"></td><td th:text="${view.time(f.posted_at)}"></td><td th:text="${f.evidence}"></td>
+      </tr></tbody></table></div>
+    <p th:if="${#lists.isEmpty(flows)}" class="empty">暂无流水。</p>
+  </section>
+    <aside class="work-stack">
   <section class="panel">
     <h2>公共收入到账</h2>
     <p th:if="${#lists.isEmpty(unreceived)}" class="empty">暂无未登记到账的公共收入。</p>
@@ -31,13 +42,6 @@
       <div class="actions"><button>生成分配预览</button></div>
     </form>
   </section>
-  <section class="panel">
-    <h2>实际资金流水</h2>
-    <div class="table-scroll"><table><thead><tr><th>流水</th><th>来源</th><th>变动（元）</th><th>经办人</th><th>时间</th><th>依据</th></tr></thead>
-      <tbody><tr th:each="f : ${flows}">
-        <td th:text="${'#' + f.id}"></td><td th:text="${f.source}"></td><td th:text="${view.yuan(f.amount)}"></td>
-        <td th:text="${f.display_name}"></td><td th:text="${view.time(f.posted_at)}"></td><td th:text="${f.evidence}"></td>
-      </tr></tbody></table></div>
-    <p th:if="${#lists.isEmpty(flows)}" class="empty">暂无流水。</p>
-  </section>
+    </aside>
+  </div>
 </div>

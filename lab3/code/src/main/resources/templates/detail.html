@@ -1,16 +1,21 @@
 <!DOCTYPE html>
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout :: head('收支详情')}"></head>
-<body>
-<header th:replace="~{layout :: header}"></header>
-<main class="wrap">
-  <a class="back" th:href="@{/books/{id}(id=${book.id},tab='entries',platform=${platform})}">← 收支列表</a>
-  <h1 th:text="${'收支 #' + entry.id}"></h1>
+<body class="workspace">
+<aside th:replace="~{layout :: sidebar}"></aside>
+<header th:replace="~{layout :: workspaceHeader}"></header>
+<main class="workspace-main">
+  <div class="page-heading">
+    <div><h1 th:text="${'收支 #' + entry.id}"></h1><p class="muted" th:text="${book.name}"></p></div>
+    <a class="button quiet" th:href="@{/books/{id}(id=${book.id},tab=${tab},platform=${platform})}"
+       th:text="${tab=='review' ? '返回审核中心' : '返回收支明细'}"></a>
+  </div>
   <div th:replace="~{layout :: feedback}"></div>
+  <div class="work-grid detail-grid">
   <section class="panel">
     <h2 th:text="${draft.category + ' · ' + view.label(draft.kind.name())}"></h2>
-    <p><strong class="num" th:text="${'¥ ' + view.yuan(draft.amount)}"></strong>
-      <span th:unless="${historical}" class="tag" th:text="${view.label(entry.status.name())}"></span>
+    <p><strong class="hero-amount num" th:text="${'¥ ' + view.yuan(draft.amount)}"></strong>
+      <span th:unless="${historical}"><span th:replace="~{layout :: status(${entry.status.name()})}"></span></span>
       <span th:if="${!historical and entry.settlementId != null}" th:text="${'正式结算单 #' + entry.settlementId}"></span>
     </p>
     <p th:text="${view.time(draft.eventAt) + ' · ' + draft.place}"></p>
@@ -24,7 +29,7 @@
           th:text="${m.display_name + ' · 当前承担 ¥' + view.yuan(position.shares.get(m.id))}"></li>
     </ul>
   </section>
-  <section class="panel" th:if="${writable and entry.status.name()=='PENDING'}">
+  <section class="panel settlement-section" id="entry-review" th:if="${writable and entry.status.name()=='PENDING'}">
     <h2>待审核</h2>
     <form th:if="${entry.submitterId != account.id}" th:action="@{${actionBase + 'approve'}}" method="post" class="stack">
       <th:block th:replace="~{layout :: target(${entry.id},${entry.version})}"></th:block>
@@ -39,6 +44,7 @@
       <div><button class="quiet">撤回记录</button></div>
     </form>
   </section>
+  </div>
   <section class="panel" th:if="${writable and entry.submitterId == account.id and
       (entry.status.name()=='PENDING' or entry.status.name()=='REJECTED' or entry.status.name()=='WITHDRAWN')}">
     <details>
@@ -94,7 +100,8 @@
   <section class="panel" th:unless="${platform or historical}">
     <h2>变更申请与审核</h2>
     <p class="empty" th:if="${#lists.isEmpty(changes) and #lists.isEmpty(reviews)}">暂无审核记录或变更申请。</p>
-    <details th:each="c : ${changes}">
+    <details th:each="c : ${changes}" th:id="${'change-' + c.id}"
+             th:open="${selectedChange != null and selectedChange == c.id}" class="settlement-section">
       <summary th:text="${'#' + c.id + ' · ' + view.label(c.kind) + ' · ' + view.label(c.status)}"></summary>
       <p th:text="${c.display_name + ' · ' + c.reason}"></p>
       <p th:if="${c.original_settlement_id}" th:text="${'原结算单 #' + c.original_settlement_id}"></p>
@@ -134,6 +141,7 @@
     </table></div>
   </section>
   <th:block th:replace="~{date-fields :: calendar}"></th:block>
+  <script th:if="${writable}" type="module" th:src="@{/js/draft-split.js}"></script>
 </main>
 </body>
 </html>

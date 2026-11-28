@@ -1,63 +1,78 @@
 <div xmlns:th="http://www.thymeleaf.org" th:fragment="content">
   <div class="metrics">
-    <div>总收入（元）<strong th:text="${view.yuan(income)}"></strong></div>
-    <div>有效支出（元）<strong th:text="${view.yuan(expense)}"></strong></div>
-    <div>收支净额（元）<strong th:text="${view.yuan(net)}"></strong></div>
-    <div class="fund-metric">公共资金实际余额（元）<strong th:text="${view.yuan(cash)}"></strong></div>
-  </div>
-  <div class="columns">
-    <section class="panel">
-      <h2>分类统计</h2>
-      <div class="table-scroll"><table><thead><tr><th>分类</th><th>收入（元）</th><th>支出（元）</th></tr></thead>
-      <tbody><tr th:each="c : ${categories}"><td th:text="${c.category}"></td><td th:text="${view.yuan(c.income)}"></td><td th:text="${view.yuan(c.expense)}"></td></tr></tbody></table></div>
-    </section>
-    <section class="panel">
-      <h2>成员统计</h2>
-      <div class="table-scroll"><table><thead><tr><th>成员</th><th>净垫付</th><th>承担</th><th>未清净应收</th></tr></thead>
-      <tbody><tr th:each="m : ${memberTotals}"><td th:text="${m.display_name ?: '公共资金'}"></td><td th:text="${view.yuan(m.advanced)}"></td>
-      <td th:text="${view.yuan(m.share)}"></td><td th:text="${view.yuan(m.outstanding)}"></td></tr></tbody></table></div>
-      <small>金额单位为元。未清净应收为负时表示应付。</small>
-    </section>
-  </div>
-  <section class="panel">
-    <h2>活动与预算</h2>
-    <ul th:unless="${#lists.isEmpty(activities)}"><li th:each="a : ${activities}"
-        th:text="${a.name + ' · ' + view.date(a.starts_on) + ' 至 ' + view.date(a.ends_on)}"></li></ul>
-    <div class="table-scroll"><table>
-      <thead><tr><th>预算范围</th><th>预算（元）</th><th>使用（元）</th><th>状态</th></tr></thead>
-      <tbody><tr th:each="b : ${budgets}">
-        <td th:text="${#strings.startsWith(b.scope_key,'A:') ? b.label : view.month(b.scope_key)}"></td>
-        <td th:text="${view.yuan(b.amount)}"></td><td th:text="${view.yuan(b.used)}"></td>
-        <td><span class="tag" th:text="${b.used > b.amount ? '已超预算' : '预算内'}"></span></td>
-      </tr></tbody>
-    </table></div>
-    <p class="empty" th:if="${#lists.isEmpty(budgets)}">还没有预算。</p>
-    <div class="columns" th:if="${owner and writable}">
-      <details><summary>创建活动</summary>
-        <form method="post" th:action="@{${actionBase + 'activity'}}" class="stack">
-          <input th:replace="~{layout :: token}">
-          <label>活动名称 <input name="name" maxlength="80" required></label>
-          <div th:replace="~{date-fields :: field('from','起始日期','date','',true)}"></div>
-          <div th:replace="~{date-fields :: field('to','结束日期','date','',true)}"></div>
-          <div><button>保存活动</button></div>
-        </form>
-      </details>
-      <details><summary>设置预算</summary>
-        <form method="post" th:action="@{${actionBase + 'budget'}}" class="stack">
-          <input th:replace="~{layout :: token}">
-          <div th:replace="~{date-fields :: field('month','月份（与活动二选一）','month','',false)}"></div>
-          <label>活动
-            <select name="activityId"><option value="">无</option><option th:each="a : ${activities}" th:value="${a.id}" th:text="${a.name}"></option></select>
-          </label>
-          <label>预算金额（元）<input name="amount" inputmode="decimal" required></label>
-          <div><button>保存预算</button></div>
-        </form>
-      </details>
+    <div>有效支出（元）<strong th:text="${view.yuan(expense)}"></strong><small>按已生效账务汇总</small></div>
+    <div>公共收入（元）<strong th:text="${view.yuan(income)}"></strong><small>成员还款单独核算</small></div>
+    <div>收支净额（元）<strong th:text="${view.yuan(net)}"></strong><small>收入减有效支出</small></div>
+    <div>待我审核<strong class="review-count" th:text="${pendingReviews + ' 项'}"></strong>
+      <a class="text-link" th:href="@{/books/{id}(id=${book.id},tab='review')}">去审核 →</a>
     </div>
-    <details th:unless="${#lists.isEmpty(budgetHistory)}"><summary>预算变更历史</summary>
-      <ul><li th:each="h : ${budgetHistory}" th:text="${view.time(h.changed_at) + ' · ' + h.display_name + ' · ' +
-        (h.activity_name ?: view.month(h.scope_key)) + ' · ' +
-        view.yuan(h.before_amount) + ' → ' + view.yuan(h.after_amount) + ' 元'}"></li></ul>
-    </details>
-  </section>
+  </div>
+  <div class="work-grid">
+    <section class="panel">
+      <div class="panel-heading"><h2>近期收支</h2>
+        <a th:href="@{/books/{id}(id=${book.id},tab='entries')}">查看全部 →</a>
+      </div>
+      <div class="table-scroll" th:unless="${#lists.isEmpty(recent)}"><table>
+        <thead><tr><th>日期</th><th>项目</th><th>付款／收款人</th><th>金额（元）</th><th>审核状态</th><th>结算归属</th></tr></thead>
+        <tbody><tr th:each="r : ${recent}">
+          <td class="muted" th:text="${view.date(r.event_at)}"></td>
+          <td><a th:href="@{/books/{book}/entries/{id}(book=${book.id},id=${r.id})}" th:text="${r.category}"></a>
+            <small class="block" th:text="${view.label(r.kind)}"></small></td>
+          <td th:text="${r.party_name ?: '公共资金'}"></td>
+          <td class="num" th:text="${view.yuan(r.amount)}"></td>
+          <td><span th:replace="~{layout :: status(${r.status})}"></span></td>
+          <td th:text="${r.settlement_id == null ? '未结算' : '已结算'}"></td>
+        </tr></tbody>
+      </table></div>
+      <p class="empty" th:if="${#lists.isEmpty(recent)}">暂无收支记录。</p>
+    </section>
+    <div class="work-stack">
+      <section class="panel">
+        <div class="panel-heading"><h2>我的未清款</h2>
+          <a th:href="@{/books/{id}(id=${book.id},tab='settlement')}">查看付款进度 →</a>
+        </div>
+        <dl class="amount-grid">
+          <div><dt>待付</dt><dd th:text="${'¥' + view.yuan(personalBalance < 0 ? -personalBalance : 0)}"></dd></div>
+          <div><dt>待收</dt><dd class="primary-text" th:text="${'¥' + view.yuan(personalBalance > 0 ? personalBalance : 0)}"></dd></div>
+        </dl>
+      </section>
+      <section class="panel fund-card">
+        <div class="panel-heading"><h2>公共资金</h2>
+          <a th:href="@{/books/{id}(id=${book.id},tab='fund')}">资金明细 →</a>
+        </div>
+        <dl class="amount-grid">
+          <div><dt>实际余额</dt><dd th:text="${'¥' + view.yuan(cash)}"></dd></div>
+          <div><dt>待到账公共收入</dt><dd th:text="${'¥' + view.yuan(expectedIncome)}"></dd></div>
+        </dl>
+      </section>
+    </div>
+  </div>
+  <div class="work-grid">
+    <section class="panel">
+      <div class="panel-heading"><h2>预算</h2>
+        <a th:href="@{/books/{id}(id=${book.id},tab='statistics')} + '#budgets'">查看预算 →</a>
+      </div>
+      <div class="budget-item" th:each="b : ${budgets}">
+        <div class="panel-heading">
+          <strong th:text="${#strings.startsWith(b.scope_key,'A:') ? b.label : view.month(b.scope_key)}"></strong>
+          <span class="num" th:text="${'¥' + view.yuan(b.used) + ' ／ ¥' + view.yuan(b.amount)}"></span>
+        </div>
+        <progress class="budget-progress" aria-label="预算使用进度" th:max="${b.amount}"
+                  th:value="${b.used < 0 ? 0 : b.used}"></progress>
+        <small th:if="${b.used > b.amount}" class="review-count">已超预算</small>
+      </div>
+      <p th:if="${#lists.isEmpty(budgets)}" class="empty">还没有预算。</p>
+    </section>
+    <section class="panel">
+      <div class="panel-heading"><h2>账本成员</h2>
+        <a th:href="@{/books/{id}(id=${book.id},tab='members')}">管理成员 →</a>
+      </div>
+      <ul class="roster">
+        <li th:each="m : ${roster}">
+          <span class="avatar" aria-hidden="true" th:text="${view.initial(m.display_name)}"></span>
+          <small th:text="${m.display_name}"></small>
+        </li>
+      </ul>
+    </section>
+  </div>
 </div>

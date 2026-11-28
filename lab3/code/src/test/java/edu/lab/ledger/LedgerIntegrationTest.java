@@ -180,7 +180,8 @@ class LedgerIntegrationTest {
         var user = (java.security.Principal) () -> "alice-" + suffix;
         var admin = (java.security.Principal) () -> "labadmin";
         // Filters are disabled only for template rendering below; security checks also live in the services.
-        for (String tab : List.of("overview", "members", "entries", "fund", "settlement", "logs")) {
+        for (String tab : List.of("overview", "statistics", "members", "entries", "new-entry", "review",
+                "fund", "settlement", "logs")) {
             mvc.perform(get("/books/{id}", ledger).param("tab", tab).principal(user))
                     .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("测试账本")));
         }
@@ -188,6 +189,13 @@ class LedgerIntegrationTest {
                         .param("preview", Long.toString(preview)).principal(user))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("preview=" + preview + "#payment-due")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("id=\"payment-due\"")));
+        long pending = mutate(ledger, alice, "submit",
+                () -> entries.submit(ledger, alice, draft("6.00", "EQUAL", Map.of()), false));
+        var reviewer = (java.security.Principal) () -> "bob-" + suffix;
+        mvc.perform(get("/books/{id}", ledger).param("tab", "review").principal(reviewer))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "/entries/" + pending + "?review=true")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("#entry-review")));
         mvc.perform(get("/books/{ledger}/entries/{id}", ledger, id).principal(user))
                 .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("当前承担 ¥3.00")));
         mvc.perform(get("/books/{ledger}/entries/{id}", ledger, id).param("platform", "true").principal(admin))

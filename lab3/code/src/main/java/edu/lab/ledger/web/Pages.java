@@ -11,6 +11,7 @@ import edu.lab.ledger.review.ChangeService;
 import edu.lab.ledger.shared.RuleViolation;
 import edu.lab.ledger.shared.Store;
 import java.security.Principal;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Controller;
@@ -105,20 +106,37 @@ public class Pages {
                 "归档只开放参与期间的收支与日志");
         bookModel(model, book, account, platform, historical, tab);
         switch (tab) {
-            case "overview" -> overview(ledger, model);
+            case "overview" -> dashboard(ledger, account, model);
+            case "statistics" -> statistics(ledger, model);
+            case "new-entry" -> {
+                permissions.writable(ledger, account.id());
+                draftOptions(model, ledger);
+            }
+            case "review" -> {
+                String requestedMode = input.optional("mode");
+                String mode = requestedMode == null ? "pending" : requestedMode;
+                model.addAttribute("reviewMode", mode);
+                var rows = queries.reviewQueue(ledger, account.id(), mode, input.page());
+                paginate(model, fields, "/books/" + ledger, input.page(), rows);
+                var selection = selectRow(model, fields, ledger, rows, "item_key");
+                if (selection != null && selection.get("payload") instanceof String payload) {
+                    model.addAttribute("reviewPayload", changes.decode(payload));
+                }
+            }
             case "members" -> model.addAttribute("members", ledgers.members(ledger));
             case "entries" -> {
-                paginate(model, fields, "/books/" + ledger, input.page(),
-                        queries.entries(ledger, account, platform, input.filters()));
-                if (!platform && !historical) {
-                    draftOptions(model, ledger);
-                }
+                var rows = queries.entries(ledger, account, platform, input.filters());
+                paginate(model, fields, "/books/" + ledger, input.page(), rows);
+                selectRow(model, fields, ledger, rows, "id");
             }
             case "fund" -> fundPage(ledger, model);
             case "settlement" -> settlementPage(ledger, input.optionalId("preview"), model);
-            case "logs" -> paginate(model, fields, "/books/" + ledger, input.page(),
-                    queries.logs(ledger, account.id(), input.day("from"), input.day("to"), input.optionalId("user"),
-                            input.optional("action"), input.optional("object"), input.page()));
+            case "logs" -> {
+                var rows = queries.logs(ledger, account.id(), input.day("from"), input.day("to"),
+                        input.optionalId("user"), input.optional("action"), input.optional("object"), input.page());
+                paginate(model, fields, "/books/" + ledger, input.page(), rows);
+                selectRow(model, fields, ledger, rows, "id");
+            }
             default -> throw new RuleViolation("页面不存在");
         }
         return "book";
@@ -127,12 +145,15 @@ public class Pages {
     @GetMapping("/books/{ledger}/entries/{id}")
     public String detail(@PathVariable long ledger, @PathVariable long id,
                          @RequestParam(defaultValue = "false") boolean platform,
+                         @RequestParam(defaultValue = "false") boolean review,
+                         @RequestParam(required = false) Long change,
                          Principal principal, Model model) {
         var account = permissions.account(principal.getName());
         queries.detailPermission(ledger, account, platform, id);
         var book = permissions.ledger(ledger);
         boolean historical = !platform && permissions.activeMember(ledger, account.id()).isEmpty();
-        bookModel(model, book, account, platform, historical, "entries");
+        bookModel(model, book, account, platform, historical, !platform && !historical && review ? "review" : "entries");
+        model.addAttribute("selectedChange", change);
         var entry = entries.get(ledger, id);
         var versions = queries.versions(ledger, account.id(), platform, id);
         RuleViolation.require(!versions.isEmpty(), "该记录的版本超出你的参与期间");
@@ -172,6 +193,18 @@ public class Pages {
         model.addAttribute("platform", platform);
         model.addAttribute("historical", historical);
         model.addAttribute("tab", tab);
+        model.addAttribute("pageTitle", platform ? "账务明细只读" : switch (tab) {
+            case "overview" -> "账本总览";
+            case "entries" -> "收支明细";
+            case "new-entry" -> "记一笔";
+            case "review" -> "审核中心";
+            case "statistics" -> "统计与预算";
+            case "members" -> "成员管理";
+            case "fund" -> "公共资金";
+            case "settlement" -> "结算与付款";
+            case "logs" -> "操作日志";
+            default -> book.name();
+        });
         model.addAttribute("writable", !platform && !historical && book.open());
         model.addAttribute("owner", !platform && !historical && book.ownerId() == account.id());
         model.addAttribute("actionBase", "/books/" + book.id() + "/actions/");
@@ -179,6 +212,7 @@ public class Pages {
         if (!platform && !historical) {
             var member = permissions.member(book.id(), account.id());
             model.addAttribute("inviter", book.ownerId() == account.id() || member.canInvite());
+            model.addAttribute("pendingReviews", queries.pendingFor(book.id(), account.id()));
         }
     }
 
@@ -188,7 +222,28 @@ public class Pages {
         model.addAttribute("activities", queries.activities(ledger));
     }
 
-    private void overview(long ledger, Model model) {
+    private void dashboard(long ledger, PermissionService.Account account, Model model) {
+        totals(ledger, model);
+        var filters = new QueryService.Filters(null, null, null, null, null, null, null, null, 0);
+        model.addAttribute("recent", queries.entries(ledger, account, false, filters).stream().limit(5).toList());
+        model.addAttribute("roster", ledgers.members(ledger).stream().filter(row -> row.get("exited_at") == null).toList());
+        model.addAttribute("expectedIncome", fund.expectedIncome(ledger));
+        model.addAttribute("budgets", queries.budgets(ledger).stream().limit(3).toList());
+        long personal = queries.memberTotals(ledger).stream()
+                .filter(row -> ((Number) row.get("account_id")).longValue() == account.id())
+                .mapToLong(row -> ((Number) row.get("outstanding")).longValue()).findFirst().orElse(0L);
+        model.addAttribute("personalBalance", personal);
+    }
+
+    private void statistics(long ledger, Model model) {
+        totals(ledger, model);
+        model.addAttribute("memberTotals", queries.memberTotals(ledger));
+        model.addAttribute("activities", queries.activities(ledger));
+        model.addAttribute("budgets", queries.budgets(ledger));
+        model.addAttribute("budgetHistory", queries.budgetHistory(ledger));
+    }
+
+    private void totals(long ledger, Model model) {
         var categories = queries.categories(ledger);
         long income = categories.stream().mapToLong(row -> ((Number) row.get("income")).longValue()).sum();
         long expense = categories.stream().mapToLong(row -> ((Number) row.get("expense")).longValue()).sum();
@@ -197,10 +252,6 @@ public class Pages {
         model.addAttribute("net", income - expense);
         model.addAttribute("cash", fund.cash(ledger));
         model.addAttribute("categories", categories);
-        model.addAttribute("memberTotals", queries.memberTotals(ledger));
-        model.addAttribute("activities", queries.activities(ledger));
-        model.addAttribute("budgets", queries.budgets(ledger));
-        model.addAttribute("budgetHistory", queries.budgetHistory(ledger));
     }
 
     private void fundPage(long ledger, Model model) {
@@ -219,6 +270,9 @@ public class Pages {
     }
 
     private void settlementPage(long ledger, Long selected, Model model) {
+        model.addAttribute("cash", fund.cash(ledger));
+        model.addAttribute("expectedIncome", fund.expectedIncome(ledger));
+        model.addAttribute("fundClaim", queries.openFundClaim(ledger));
         var previews = store.rows("""
                 SELECT p.id, p.kind, p.created_at, p.from_day, p.through_day, p.cash_snapshot,
                        s.id AS official_id, s.settled_at
@@ -243,7 +297,7 @@ public class Pages {
                 FROM preview_member p LEFT JOIN app_user u ON u.id=p.account_id
                 WHERE p.preview_id=? ORDER BY p.account_id
                 """, previewId));
-        model.addAttribute("obligations", store.rows("""
+        var obligations = store.rows("""
                 SELECT o.id, o.payer_id, o.receiver_id, o.amount, COALESCE(p.display_name, '公共资金') AS payer,
                        COALESCE(q.display_name, '公共资金') AS receiver,
                        o.amount - COALESCE((SELECT SUM(r.amount) FROM payment t JOIN receipt r
@@ -252,13 +306,38 @@ public class Pages {
                            AS unregistered
                 FROM obligation o LEFT JOIN app_user p ON p.id=o.payer_id LEFT JOIN app_user q ON q.id=o.receiver_id
                 WHERE o.preview_id=? ORDER BY o.id
-                """, previewId));
+                """, previewId);
+        model.addAttribute("obligations", obligations);
+        model.addAttribute("settlementTotal", obligations.stream().mapToLong(row -> ((Number) row.get("amount"))
+                .longValue()).sum());
+        model.addAttribute("settlementOutstanding", obligations.stream().mapToLong(row -> ((Number) row.get("outstanding"))
+                .longValue()).sum());
         model.addAttribute("payments", store.rows("""
                 SELECT t.id, t.obligation_id, t.amount, t.status, t.version_no, t.note, t.registered_at,
                        o.payer_id, o.receiver_id, r.id AS receipt_id, r.confirmed_at, r.receiver_id AS confirmer
                 FROM payment t JOIN obligation o ON o.id=t.obligation_id
                 LEFT JOIN receipt r ON r.payment_id=t.id WHERE o.preview_id=? ORDER BY t.id
                 """, previewId));
+    }
+
+    private static Map<String, Object> selectRow(Model model, MultiValueMap<String, String> fields, long ledger,
+                                                 List<Map<String, Object>> rows, String key) {
+        if (rows.isEmpty()) {
+            return null;
+        }
+        var visible = rows.stream().limit(50).toList();
+        String selection = fields.getFirst("selected");
+        var selected = visible.stream().filter(row -> row.get(key).toString().equals(selection))
+                .findFirst().orElse(visible.get(0));
+        model.addAttribute("selection", selected);
+        var base = UriComponentsBuilder.fromPath("/books/" + ledger).queryParams(fields);
+        var links = new LinkedHashMap<String, String>();
+        visible.forEach(row -> {
+            String id = row.get(key).toString();
+            links.put(id, base.cloneBuilder().replaceQueryParam("selected", id).build().encode().toUriString());
+        });
+        model.addAttribute("rowLinks", links);
+        return selected;
     }
 
     private static void paginate(Model model, MultiValueMap<String, String> fields, String path,

@@ -1,35 +1,10 @@
 <div xmlns:th="http://www.thymeleaf.org" th:fragment="content">
-  <section class="panel" th:if="${similar}">
-    <h2>发现相似记录，请核对</h2>
-    <ul><li th:each="id : ${similar}">
-      <a th:href="@{/books/{book}/entries/{id}(book=${book.id},id=${id})}" th:text="${'查看记录 #' + id}" target="_blank" rel="noopener"></a>
-    </li></ul>
-    <form th:action="@{${actionBase + 'submit'}}" method="post" class="actions">
-      <th:block th:each="field : ${submission}">
-        <input th:each="value : ${field.value}" type="hidden" th:name="${field.key}" th:value="${value}">
-      </th:block>
-      <input type="hidden" name="continueSimilar" value="yes">
-      <button>继续提交</button>
-      <a th:href="@{/books/{id}(id=${book.id},tab='entries')}">取消</a>
-    </form>
-  </section>
-  <section class="panel" th:if="${writable}">
-    <details>
-      <summary>录入收支</summary>
-      <p class="muted">选择成员垫付支出时，填写实际付款人，勾选参与分摊者。均摊向上取整到分，提交后由其他成员审核。</p>
-      <form method="post" th:action="@{${actionBase + 'submit'}}" class="stack">
-        <input th:replace="~{layout :: token}">
-        <div th:replace="~{draft :: fields(null)}"></div>
-        <div><button>提交审核</button></div>
-      </form>
-    </details>
-  </section>
   <section class="panel">
-    <h2>收支查询</h2>
+    <h2 th:text="${platform ? '选择查询范围' : '筛选账目'}"></h2>
     <form method="get" th:action="@{/books/{id}(id=${book.id})}" class="stack">
       <input type="hidden" name="tab" value="entries">
       <input type="hidden" name="platform" th:value="${platform}">
-      <div class="form-grid">
+      <div class="form-grid filter-grid">
         <label>分类 <input name="category" th:value="${filters['category']}"></label>
         <div th:replace="~{date-fields :: field('from','发生日期起','date',${view.date(filters['from'])},false)}"></div>
         <div th:replace="~{date-fields :: field('to','发生日期止','date',${view.date(filters['to'])},false)}"></div>
@@ -39,23 +14,48 @@
         <label>最低金额（元）<input name="min" inputmode="decimal" th:value="${filters['min']}"></label>
         <label>最高金额（元）<input name="max" inputmode="decimal" th:value="${filters['max']}"></label>
       </div>
-      <div class="actions"><button>查询</button><a th:href="@{/books/{id}(id=${book.id},tab='entries',platform=${platform})}">清空筛选</a></div>
+      <div class="actions form-actions"><a class="button quiet" th:href="@{/books/{id}(id=${book.id},tab='entries',platform=${platform})}">重置</a><button>查询</button></div>
     </form>
   </section>
-  <section class="panel">
-    <h2>收支明细</h2>
-    <div class="table-scroll"><table>
-      <thead><tr><th>记录</th><th>分类／类型</th><th>金额（元）</th><th>发生时间</th><th>提交人</th><th>付款或收款人</th><th th:unless="${historical}">审核／结算</th></tr></thead>
-      <tbody><tr th:each="row : ${rows}">
-        <td><a th:href="@{/books/{book}/entries/{id}(book=${book.id},id=${row.id},platform=${platform})}" th:text="${'#' + row.id}"></a></td>
-        <td><span th:text="${row.category}"></span><br><small th:text="${view.label(row.kind)}"></small></td>
-        <td class="num" th:text="${view.yuan(row.amount)}"></td><td th:text="${view.time(row.event_at)}"></td>
-        <td th:text="${row.submitter_name}"></td><td th:text="${row.party_name ?: '公共资金'}"></td>
-        <td th:unless="${historical}"><span class="tag" th:text="${view.label(row.status)}"></span>
-          <small th:if="${row.settlement_id}" th:text="${'结算单 #' + row.settlement_id}"></small></td>
-      </tr></tbody>
-    </table></div>
-    <p class="empty" th:if="${#lists.isEmpty(rows)}">未找到符合条件的记录。</p>
-    <nav th:replace="~{layout :: pagination}"></nav>
-  </section>
+  <div class="work-grid" th:classappend="${platform or selection == null ? ' full-width' : ''}">
+    <section class="panel">
+      <div class="panel-heading"><h2 th:text="${platform ? '账务明细' : '查询结果'}"></h2>
+        <small th:text="${'本页 ' + #lists.size(rows) + ' 条'}"></small>
+      </div>
+      <div class="table-scroll" th:unless="${#lists.isEmpty(rows)}"><table>
+        <thead><tr><th>项目</th><th>金额（元）</th><th th:if="${platform}">提交人</th><th th:unless="${historical}">状态</th><th>操作</th></tr></thead>
+        <tbody><tr th:each="row : ${rows}"
+                   th:classappend="${!platform and selection.id == row.id} ? 'selected-row'">
+          <td><strong th:text="${row.category}"></strong>
+            <small class="block" th:text="${view.time(row.event_at) + ' · ' + (row.party_name ?: '公共资金')}"></small></td>
+          <td class="num" th:text="${view.yuan(row.amount)}"></td>
+          <td th:if="${platform}" th:text="${row.submitter_name}"></td>
+          <td th:unless="${historical}"><span th:replace="~{layout :: status(${row.status})}"></span>
+            <small class="block" th:if="${row.settlement_id}" th:text="${'结算单 #' + row.settlement_id}"></small></td>
+          <td><a th:unless="${platform}" th:href="${rowLinks[row.id.toString()]}"
+                 th:attr="aria-current=${selection.id == row.id ? 'true' : null}">查看 →</a>
+            <a th:if="${platform}" th:href="@{/books/{book}/entries/{id}(book=${book.id},id=${row.id},platform=true)}">查看 →</a></td>
+        </tr></tbody>
+      </table></div>
+      <p class="empty" th:if="${#lists.isEmpty(rows)}">未找到符合条件的记录。</p>
+      <nav th:replace="~{layout :: pagination}"></nav>
+    </section>
+    <aside class="panel" th:if="${!platform and selection != null}">
+      <div class="panel-heading"><h2 th:text="${selection.category}"></h2>
+        <span th:unless="${historical}"><span th:replace="~{layout :: status(${selection.status})}"></span></span>
+      </div>
+      <p class="muted" th:text="${'收支 #' + selection.id + ' · ' + view.label(selection.kind)}"></p>
+      <p class="hero-amount num" th:text="${'¥' + view.yuan(selection.amount)}"></p>
+      <dl class="facts">
+        <dt>提交人</dt><dd th:text="${selection.submitter_name}"></dd>
+        <dt>付款／收款人</dt><dd th:text="${selection.party_name ?: '公共资金'}"></dd>
+        <dt>发生时间</dt><dd th:text="${view.time(selection.event_at)}"></dd>
+        <dt>发生地点</dt><dd th:text="${selection.place}"></dd>
+        <th:block th:unless="${historical}"><dt>结算归属</dt>
+          <dd th:text="${selection.settlement_id == null ? '未结算' : '结算单 #' + selection.settlement_id}"></dd>
+        </th:block>
+      </dl>
+      <a class="button quiet" th:href="@{/books/{book}/entries/{id}(book=${book.id},id=${selection.id})}">查看详情与版本 →</a>
+    </aside>
+  </div>
 </div>

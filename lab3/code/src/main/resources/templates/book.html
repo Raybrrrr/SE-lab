@@ -1,17 +1,33 @@
 <!DOCTYPE html>
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout :: head(${book.name})}"></head>
-<body>
-<header th:replace="~{layout :: header}"></header>
-<main class="wrap">
-  <a class="back" th:href="@{/(history=${book.hidden and !platform},platform=${platform})}">← 账本列表</a>
-  <h1 th:text="${book.name}"></h1>
-  <p class="muted" th:text="${book.purpose}"></p>
-  <p class="alert" th:if="${platform or !book.open()}" th:text="${platform ? '平台管理员 · 只读账务' : '已结束 · 历史账本'}"></p>
-  <nav th:replace="~{layout :: tabs}"></nav>
+<body class="workspace">
+<aside th:replace="~{layout :: sidebar}"></aside>
+<header th:replace="~{layout :: workspaceHeader}"></header>
+<main class="workspace-main">
+  <div class="page-heading">
+    <div>
+      <h1 th:text="${pageTitle}"></h1>
+      <p class="muted" th:text="${book.name + ' · ' + book.purpose}"></p>
+    </div>
+    <div class="actions page-actions" th:if="${writable}">
+      <a class="button quiet" th:if="${tab=='overview' or tab=='settlement'}"
+         th:href="@{/books/{id}(id=${book.id},tab='settlement')} + '#start-settlement'">发起结算</a>
+      <a class="button" th:if="${tab=='overview' or tab=='entries'}"
+         th:href="@{/books/{id}(id=${book.id},tab='new-entry')}">＋ 记一笔</a>
+      <a class="button quiet" th:if="${tab=='new-entry'}"
+         th:href="@{/books/{id}(id=${book.id},tab='entries')}">返回收支明细</a>
+      <a class="button" th:if="${tab=='members' and inviter}" href="#invite-member">＋ 邀请成员</a>
+    </div>
+  </div>
+  <p class="alert success" th:if="${platform}">当前可查看指定账本的账务明细和金额。</p>
+  <p class="alert" th:if="${!platform and !book.open()}">已结束 · 历史账本</p>
   <div th:replace="~{layout :: feedback}"></div>
   <th:block th:switch="${tab}">
     <th:block th:case="'overview'"><div th:replace="~{overview :: content}"></div></th:block>
+    <th:block th:case="'statistics'"><div th:replace="~{statistics :: content}"></div></th:block>
+    <th:block th:case="'review'"><div th:replace="~{review :: content}"></div></th:block>
+    <th:block th:case="'new-entry'"><div th:replace="~{entry-form :: content}"></div></th:block>
     <th:block th:case="'members'"><div th:replace="~{members :: content}"></div></th:block>
     <th:block th:case="'entries'"><div th:replace="~{entries :: content}"></div></th:block>
     <th:block th:case="'fund'"><div th:replace="~{fund :: content}"></div></th:block>
@@ -19,6 +35,7 @@
     <th:block th:case="'logs'"><div th:replace="~{logs :: content}"></div></th:block>
   </th:block>
   <th:block th:replace="~{date-fields :: calendar}"></th:block>
+  <script th:if="${tab=='new-entry'}" type="module" th:src="@{/js/draft-split.js}"></script>
 </main>
 </body>
 </html>
